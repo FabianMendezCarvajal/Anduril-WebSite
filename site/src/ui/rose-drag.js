@@ -4,9 +4,15 @@
 // turns it the way azimuth increases, as world/instrument.js draws uRoseAngle). This module owns its motion:
 // - Drag: #rose-handle (fixed, aria-hidden, touch-action: pan-y) is kept over the rose's projected bounds every frame
 //   while the reading index is 8, from the provided projectRose() → { x, y, r, visible } (viewport CSS px); otherwise
-//   it is collapsed to 0 × 0. A pointer claims the gesture only when it is x-dominant after 8 px (a vertical swipe
-//   stays a page scroll); then it holds pointer capture and a horizontal drag turns the rose 0.01 rad per CSS px
-//   (dragging right moves the near edge of the rose right, i.e. counter-clockwise from above: the angle decreases).
+//   it is collapsed to 0 × 0. It sits above the copy (z 3 in main), so it takes the pointer only where the rose can be
+//   seen and no HTML lies over it: a clip-path: inset() cuts it to the plate that shows most of it on narrow (the
+//   copy panels there are opaque; round 3: on a phone it covered the 08 copy and swallowed taps on "Turn the rose"),
+//   then to the largest piece clear of every calm and pine rect of the FrameState (the copy blocks, the 09 panel),
+//   recomputed every frame from f.plates, f.calm and f.pine (viewport rects, no layout reads); nothing left collapses
+//   it. Elsewhere the pointer reaches the copy below. A pointer claims the gesture only when it is x-dominant after
+//   8 px (a vertical swipe stays a page scroll); then it holds pointer capture and a horizontal drag turns the rose
+//   0.01 rad per CSS px (dragging right moves the near edge of the rose right, i.e. counter-clockwise from above: the
+//   angle decreases).
 // - Release: the pendulum θ'' = -40·sin θ - 7·θ' (core/tween.js pendulum) swings it past west once and settles on
 //   true west, the shortest way round; under reduced motion c = 12.6 (critically damped, no overshoot).
 // - Impulses ("Turn the rose" #rose-turn at 9 rad/s; hovering or focusing the footer wordmark row at 6 rad/s): one full
@@ -18,13 +24,14 @@
 // - Without the 3D world (html.no-webgl / plain-map / world-lost) the fallback SVGs turn instead: --rose-angle on
 //   .about-figure (components.css rotates .about-rose with it) and a rotate() transform on .rose-window-mark.
 // Per frame it writes store.rose.angle / .velocity in place (no notification; the director reads store.get().rose
-// every frame) and touches 'rose' only when dragging starts or ends. Nothing is allocated unless the rose moves.
+// every frame) and touches 'rose' only when dragging starts or ends. Nothing is allocated unless the rose, its handle or
+// the handle's clip changes.
 //
 // Signature (wired by main.js):
 //   import { initRoseDrag } from './ui/rose-drag.js';
 //   const rose = initRoseDrag({ store, projectRose: world ? world.projectRose : null });
 //   each tick, AFTER world.frame(f) (the handle uses the camera the world just applied; works without a world too):
-//     rose.frame(f);                 // reads f.dt and f.index
+//     rose.frame(f);                 // reads f.dt, f.index, f.layout and f.plates, f.calm, f.pine (the handle's clip)
 //   rose.setProjector(fn | null);    // when the world is created, restored, disposed or lost
 //   rose.impulse(9);                 // programmatic turn
 //   rose.active                      // true while the rose moves (keep rendering)
@@ -42,6 +49,7 @@ const TURN = 2 * Math.PI;
 const EPS = 1e-4;
 const MAX_RELEASE_VELOCITY = 14;     // rad/s, a flick never spins the rose wildly
 const FALLBACK_CLASSES = ['no-webgl', 'plain-map', 'world-lost', 'no-js'];
+const NONE = [];
 
 /**
  * @param {{
@@ -166,10 +174,67 @@ export function initRoseDrag({ store, projectRose = null, handle = document.getE
 
   // --- per frame ----------------------------------------------------------------------------------------------------------
   let hw = -1, hx = NaN, hy = NaN;          // handle size and position written
+  let ct = 0, cr = 0, cb = 0, cl = 0;       // clip-path inset written (CSS px; all 0: none)
+  let cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;   // the handle's open part, viewport CSS px (clipTo)
   let lastAngleWritten = NaN;
   let fallbackWritten = false;
 
-  function placeHandle(show) {
+  /**
+   * Cut the open part (cx0..cx1, cy0..cy1) down to the largest of the pieces left beside, above or below rect r.
+   * @returns {boolean} false once nothing is left
+   */
+  function cut(r) {
+    if (r.x1 > r.x0 && r.x0 < cx1 && r.x1 > cx0 && r.y0 < cy1 && r.y1 > cy0) {
+      const w = cx1 - cx0, h = cy1 - cy0;
+      const left = (r.x0 - cx0) * h, right = (cx1 - r.x1) * h, above = (r.y0 - cy0) * w, below = (cy1 - r.y1) * w;
+      const best = Math.max(left, right, above, below);
+      if (!(best > 0)) return false;
+      if (best === left) cx1 = r.x0;
+      else if (best === right) cx0 = r.x1;
+      else if (best === above) cy1 = r.y0;
+      else cy0 = r.y1;
+    }
+    return true;
+  }
+
+  /** The part of the handle's square (x, y, size) where the rose can be seen and no copy lies over it, into cx0..cy1. */
+  function clipTo(f, x, y, size) {
+    cx0 = x; cy0 = y; cx1 = x + size; cy1 = y + size;
+    const plates = f.plates;
+    if (f.layout === 'narrow' && plates && plates.length) {
+      // The narrow copy sits on opaque panels: the rose shows only through a plate. Keep the one that shows most of it.
+      let best = 0, bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+      for (let i = 0; i < plates.length; i++) {
+        const r = plates[i];
+        const x0 = Math.max(cx0, r.x0), x1 = Math.min(cx1, r.x1), y0 = Math.max(cy0, r.y0), y1 = Math.min(cy1, r.y1);
+        const a = x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
+        if (a > best) { best = a; bx0 = x0; by0 = y0; bx1 = x1; by1 = y1; }
+      }
+      if (!(best > 0)) return false;
+      cx0 = bx0; cy0 = by0; cx1 = bx1; cy1 = by1;
+    }
+    // Cut away the copy, one rect at a time, in both orders (each cut keeps the largest piece, so the order matters);
+    // keep the larger result.
+    const ox0 = cx0, oy0 = cy0, ox1 = cx1, oy1 = cy1;
+    const a = cutAll(f, 1);
+    const ax0 = cx0, ay0 = cy0, ax1 = cx1, ay1 = cy1;
+    cx0 = ox0; cy0 = oy0; cx1 = ox1; cy1 = oy1;
+    const b = cutAll(f, -1);
+    if (b < a) { cx0 = ax0; cy0 = ay0; cx1 = ax1; cy1 = ay1; }
+    return Math.max(a, b) > 0 && cx1 - cx0 >= 1 && cy1 - cy0 >= 1;
+  }
+
+  /** Cut the open part by every calm rect, then every pine rect (dir 1), or the other way round (-1); its area. */
+  function cutAll(f, dir) {
+    const calm = f.calm || NONE, pine = f.pine || NONE, n = calm.length + pine.length;
+    for (let j = 0; j < n; j++) {
+      const k = dir > 0 ? j : n - 1 - j;
+      if (!cut(k < calm.length ? calm[k] : pine[k - calm.length])) return 0;
+    }
+    return (cx1 - cx0) * (cy1 - cy0);
+  }
+
+  function placeHandle(show, f) {
     if (!handle) return;
     if (!show) {
       if (hw !== 0) { hw = 0; handle.style.width = '0px'; handle.style.height = '0px'; hx = hy = NaN; }
@@ -179,11 +244,19 @@ export function initRoseDrag({ store, projectRose = null, handle = document.getE
     if (!p || !p.visible || !(p.r > 0)) { placeHandle(false); return; }
     const size = Math.round(p.r * 2);
     const x = p.x - p.r, y = p.y - p.r;
+    if (!clipTo(f, x, y, size)) { placeHandle(false); return; }
     if (size !== hw) { hw = size; handle.style.width = `${size}px`; handle.style.height = `${size}px`; }
     // Negated test so the first placement (hx, hy = NaN) always writes.
     if (!(Math.abs(x - hx) <= 0.25 && Math.abs(y - hy) <= 0.25)) {
       hx = x; hy = y;
       handle.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    }
+    // The clip, in the handle's own box (whole px; written only when it changes).
+    const t = Math.max(0, Math.round(cy0 - y)), r = Math.max(0, Math.round(x + size - cx1));
+    const b = Math.max(0, Math.round(y + size - cy1)), l = Math.max(0, Math.round(cx0 - x));
+    if (t !== ct || r !== cr || b !== cb || l !== cl) {
+      ct = t; cr = r; cb = b; cl = l;
+      handle.style.clipPath = t || r || b || l ? `inset(${t}px ${r}px ${b}px ${l}px)` : '';
     }
   }
 
@@ -228,7 +301,7 @@ export function initRoseDrag({ store, projectRose = null, handle = document.getE
       const dt = f && f.dt > 0 ? Math.min(f.dt, 0.1) : 1 / 60;
       if (mode === 'swing' || mode === 'spin') step(dt);
       writeOut();
-      placeHandle(!!projector && !!f && f.index === 8 && !isFallback());
+      placeHandle(!!projector && !!f && f.index === 8 && !isFallback(), f);
     },
     setProjector(fn) {
       projector = typeof fn === 'function' ? fn : null;
@@ -239,6 +312,7 @@ export function initRoseDrag({ store, projectRose = null, handle = document.getE
     destroy() {
       ac.abort();
       placeHandle(false);
+      if (handle) handle.style.clipPath = '';
       if (windowEl) windowEl.classList.remove('is-spinning');
       if (windowMark) windowMark.style.transform = '';
       if (aboutFigure) aboutFigure.style.removeProperty('--rose-angle');

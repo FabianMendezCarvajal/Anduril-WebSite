@@ -47,6 +47,7 @@
  * @property {number} intro          0..1 first-load reveal (1 when skipped or done)
  * @property {Rect[]} calm           up to 4 calm rects, viewport CSS px (world/index.js converts to gl_FragCoord)
  * @property {Rect[]} pine           up to 2 pine panel rects, viewport CSS px, NOT inset (world/index.js insets 24 px)
+ * @property {Rect[]} plates         each station's narrow .plate, viewport CSS px (empty rects outside narrow; ui/rose-drag.js)
  * @property {number} charted        uChartR, world units 0..400
  * @property {number} misreg         0..1 out-of-register amount (02)
  * @property {number} shear          0..1 sector shear (02)
@@ -87,6 +88,7 @@ export function createFrameState() {
     intro: 1,
     calm: [],
     pine: [],
+    plates: [],
     charted: 400,
     misreg: 0,
     shear: 0,

@@ -28,6 +28,8 @@
 //   calm              every [data-calm] element's document rect; empty for the hero's calm rects (copy and sky note)
 //                     while the narrow sky sheet is open (html.sky-open: the copy fades so the sky behind it can be seen)
 //   pine              every [data-pine] element's document rect (raw: world/index.js insets them by 24 px)
+//   plates            every station's .plate document rect in the narrow layout (empty elsewhere, and where a section
+//                     has none): the windows through which the narrow copy shows the canvas (ui/rose-drag.js)
 //   window            #rose-window's document rect
 //   copyRight[i]      the right edge of station i's [data-copy] column (viewport px), for the camera auto-fit
 //   legs              the five .leg cards of the visible 04 route panel (document top / bottom)
@@ -67,6 +69,7 @@ const DEBOUNCE_MS = 100;
  * @property {Float64Array} anchors A0..A10, document px
  * @property {Rect[]} calm          up to 4 calm rects (viewport px), the largest visible ones; length = count
  * @property {Rect[]} pine          up to 2 pine panel rects (viewport px, NOT inset); length = count
+ * @property {Rect[]} plates        each station's .plate (viewport px; narrow only, else an empty rect), 11 entries
  * @property {Rect|null} window     #rose-window (viewport px), or null when absent
  * @property {number} copyRight     the instrument copy column's right edge (viewport px; 04's [data-copy])
  * @property {Float64Array} copyRights  right edge of every station's [data-copy] column (viewport px; 0 when none)
@@ -154,6 +157,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
   const anchors = new Float64Array(STATION_COUNT);
   const calmDoc = new Float64Array(calmEls.length * 4);
   const pineDoc = new Float64Array(pineEls.length * 4);
+  const plateDoc = new Float64Array(STATION_COUNT * 4);
   const winDoc = new Float64Array(4);
   const legDoc = new Float64Array(LEG_COUNT * 4);
   const copyRights = new Float64Array(STATION_COUNT);
@@ -168,6 +172,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
   const calmOut = Array.from({ length: CALM_SLOTS }, rect);
   const pineOut = Array.from({ length: PINE_SLOTS }, rect);
   const legOut = Array.from({ length: LEG_COUNT }, rect);
+  const plateOut = Array.from({ length: STATION_COUNT }, rect);
   const winOut = rect();
   const calmList = [];      // the sample's calm array (length = count), holds calmOut objects
   const pineList = [];
@@ -176,7 +181,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
   /** @type {ScrollSample} */
   const S = {
     scroll: 0, vw, vh, reading: 0, index: 0, p: 0, turn: 0, w: 0,
-    anchors, calm: calmList, pine: pineList, window: windowEl ? winOut : null,
+    anchors, calm: calmList, pine: pineList, plates: plateOut, window: windowEl ? winOut : null,
     copyRight: 0, copyRights, legs: legOut, legCount: 0, layout, version: 0,
   };
 
@@ -197,10 +202,15 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
     const narrow = layout === 'narrow';
     let prev = 0;
     for (let i = 0; i < STATION_COUNT; i++) {
-      const el = (narrow && plateEls[i]) || stationEls[i];
-      let top = el ? el.getBoundingClientRect().top + sy : prev;
+      const plate = narrow ? plateEls[i] : null;
+      const el = plate || stationEls[i];
+      const r = el ? el.getBoundingClientRect() : null;
+      let top = r ? r.top + sy : prev;
       if (top < prev) top = prev;            // keep the anchors monotonic whatever the CSS does
       anchors[i] = top;
+      // The plate itself (height 0 and hidden in the 2D fallbacks: an empty rect then).
+      if (plate && r.height > 0) storeRect(plateDoc, i * 4, r, sy);
+      else plateDoc.fill(0, i * 4, i * 4 + 4);
       prev = top;
       const c = copyEls[i];
       copyRights[i] = c ? c.getBoundingClientRect().right : 0;
@@ -283,7 +293,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
 
   /**
    * Scroll to an element (or selector): through Lenis when it is on, else natively (smooth unless immediate or reduced
-   * motion). The header offset comes from the target's scroll-margin-top (88 px; 72 px narrow).
+   * motion). The header offset comes from the target's scroll-margin-top (88 px; 115 px medium; 72 px narrow).
    * @param {Element|string} target
    * @param {{ immediate?: boolean }} [opts]
    */
@@ -388,6 +398,10 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
 
     pickLargest(calmDoc, calmEls.length, scroll, CALM_SLOTS, calmIdx, calmArea, calmOut, calmList);
     pickLargest(pineDoc, pineEls.length, scroll, PINE_SLOTS, pineIdx, pineArea, pineOut, pineList);
+    for (let k = 0; k < STATION_COUNT; k++) {
+      const r = plateOut[k], o = k * 4;
+      r.x0 = plateDoc[o]; r.y0 = plateDoc[o + 1] - scroll; r.x1 = plateDoc[o + 2]; r.y1 = plateDoc[o + 3] - scroll;
+    }
     if (windowEl) {
       winOut.x0 = winDoc[0]; winOut.y0 = winDoc[1] - scroll; winOut.x1 = winDoc[2]; winOut.y1 = winDoc[3] - scroll;
     }

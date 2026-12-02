@@ -265,6 +265,7 @@ export function createDirector({ store, rig }) {
     // --- rects ----------------------------------------------------------------------------------------------------------
     f.calm = S.calm;
     f.pine = S.pine;
+    f.plates = S.plates;
 
     // --- 01b: the ground gets charted (spec 3.5) -------------------------------------------------------------------
     if (reduced) f.charted = idx >= 1 ? L.CHART_R_MAX : 0;

@@ -60,12 +60,14 @@ button:disabled { cursor: default; }
 /* Anchor targets clear the fixed header (spec 6.11). */
 [id] { scroll-margin-top: var(--anchor-offset); }
 /* Focus scrolling clears it too, a little further (review a11y-04: tabbing backwards left the 07 survey rows and the 04
-   bearing links under the header). :where() keeps zero specificity, so every [id] anchor target keeps its 88 / 72 px;
+   bearing links under the header). :where() keeps zero specificity, so every [id] anchor target keeps its 88 / 72 px
+   (115 px on medium, where the readout tab hangs below the header: layout.css);
    scroll-padding-top on the root would be added to those margins by Lenis and by native anchor jumps. */
 :where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-top: calc(var(--anchor-offset) + 8px); }
 /* On wide and medium they also clear the bottom mat (layout.css body::before): a field tabbed to at the foot of the
    window scrolls up until it and its focus ring sit above the paper margin, 8 px of air included. --frame-foot is 0 in
-   the narrow layout, so nothing changes there. */
+   the narrow layout, so nothing changes there. Chrome scrolls a focused textarea only until its caret shows, so
+   ui/contact.js finishes a Tab onto a form control the nearest way when it is not wholly inside these margins. */
 :where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 8px)); }
 
 /* ---- Typography ---- */

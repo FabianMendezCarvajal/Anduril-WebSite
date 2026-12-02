@@ -29,6 +29,12 @@
 //   status takes focus (tabindex -1, no scroll) and, once the fonts have settled the layout, is scrolled back into
 //   view through scrollTo if it is not visible (an older #contact return, a late layout shift; review int-09).
 //   Without JS, a CSS :target rule prints the same line (components.css).
+// - Keyboard focus clears the header and the foot mat: Chrome scrolls a focused textarea only until its caret shows,
+//   which could leave the message box half under the foot mat or the header (round 3). After a Tab or Shift+Tab onto
+//   a form control, and after the submit's jump to the first invalid field, once the browser's own focus scroll is done
+//   (the next frame), a control not wholly on screen inside its scroll margins (core/scroll.js inView; base.css and
+//   components.css .field) is scrolled into view the nearest way, at once, as a focus scroll is. Focus moved by a click
+//   or by a script with preventScroll (the 07 carry scrolls to the form itself) is left alone.
 // JS sets novalidate on the form, so the browser's bubbles never compete with these messages; without JS the native
 // `required` validation and the native POST still work. JS also swaps the focus select's native `required` for
 // aria-required="true" (restored by destroy()): a required select on its empty option was announced as invalid before
@@ -44,6 +50,7 @@
 // Store fields written: contact { valid[5], done, symbol } (mutated in place, then store.touch('contact')).
 
 import { FORM_ENDPOINT, FORM_PREVIEW, EMAIL } from '../config.js';
+import { inView } from '../core/scroll.js';
 
 const FIELDS = [
   { id: 'f-name', message: 'Please enter your name.' },
@@ -174,6 +181,18 @@ export function initContact({
   form.addEventListener('input', () => { if (!sent) validate(); }, on);
   form.addEventListener('change', () => { if (!sent) validate(); }, on);
 
+  // Keyboard focus clears the header and the foot mat (header comment). Tab moves focus inside its keydown's default
+  // action, so focusin sees the flag; keyup clears it.
+  let tabbing = false;
+  document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab'; }, { capture: true, signal: ac.signal });
+  document.addEventListener('keyup', () => { tabbing = false; }, { capture: true, signal: ac.signal });
+  function clearOfFrame(el) {
+    requestAnimationFrame(() => {
+      if (!ac.signal.aborted && document.activeElement === el && !inView(el)) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  form.addEventListener('focusin', (e) => { if (tabbing && e.target instanceof Element) clearOfFrame(e.target); }, on);
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (sending || sent) return;
@@ -181,7 +200,7 @@ export function initContact({
     const first = validate();
     if (first >= 0) {
       const el = fields[first].el;
-      if (el) el.focus();
+      if (el) { el.focus(); clearOfFrame(el); }
       setStatus('');
       if (typeof onLayoutChange === 'function') onLayoutChange();
       return;

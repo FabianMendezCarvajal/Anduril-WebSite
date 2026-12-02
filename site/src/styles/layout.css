@@ -467,6 +467,10 @@ main {
     top: 100%;
     right: calc(max(var(--margin), (100% - var(--max)) / 2) - var(--frame));
   }
+  /* The tab reaches 27 px below the header's foot (107 px), so anchors and focus scrolling (base.css) clear it, with
+     the same 8 px of air the 88 px leave under the header on wide: 115 px, focus 123 px (round 3: a focused
+     sky-panel summary sat 10 px under the tab's right end). */
+  :root { --anchor-offset: calc(var(--header-top) + var(--header-h) + 27px + 8px); }
 }
 
 /* ==========================================================================
