@@ -1,5 +1,6 @@
 // Tweens, springs and easings for the per-frame paths (spec 7.4). No three.js, no DOM, no allocation in step().
-// gsap is used elsewhere only for the theme and intro timelines; everything driven by the director uses these.
+// There is no animation library: ui/theme.js's night tween and everything driven by the director use these, on the
+// frame ticker's clock (core/ticker.js).
 //
 //   const t = tween({ value: 0 });           t.to(1, 0.6, easeOutCubic);   each frame: t.step(dt) → value
 //   const s = spring({ omega: 14 });         s.target = 1;                 each frame: s.step(dt) → value

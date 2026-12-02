@@ -33,7 +33,7 @@
 
 /**
  * @typedef {object} FrameState
- * @property {number} t              seconds (gsap ticker time)
+ * @property {number} t              seconds (frame ticker time, core/ticker.js)
  * @property {number} dt             seconds since the previous frame, clamped to 0.1
  * @property {'wide'|'medium'|'narrow'} layout
  * @property {boolean} reducedMotion

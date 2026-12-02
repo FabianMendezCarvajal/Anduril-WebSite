@@ -69,7 +69,7 @@ tools/                     screenshot, acceptance-matrix and pixel-check scripts
 
 Rendering is a single pass with hand-written shaders and no lights, textures, post-processing or model files, in about seven
 draw calls. It renders only when something changes. Three quality tiers set the faintest star drawn (magnitude 6.0, 5.5
-or 5.2), the Milky Way's day stipple (off on the low tier, which keeps the night haze) and the pixel budget. A governor steps down when frames run long.
+or 5.2), the Milky Way's day stipple (off on the low tier, which keeps the night haze) and the pixel budget. A governor steps down when frames run long (measured against the display's own refresh, so a 30 Hz or 50 Hz screen is not mistaken for a slow GPU). The canvas follows devicePixelRatio changes (zoom, another monitor) without a reload.
 
 ### Fallbacks and accessibility
 
@@ -100,6 +100,6 @@ These need Playwright with Chromium, which is not a project dependency. Install 
 - Constellation figures, names and the Milky Way grid: [Hoshi Stars](https://johnmorrisdotca.github.io/hoshi-stars/) (`@johnmorrisdotca/hoshi-stars`) by
   John Morris, MIT licence (`src/data/LICENSE-hoshi-stars.txt`). That package draws on NASA HEASARC, IRAS/COBE and
   VizieR (CDS, Strasbourg).
-- Three.js (MIT), GSAP (standard no-charge licence), Lenis (MIT).
+- Three.js (MIT), Lenis (MIT).
 - Fonts: Fraunces, Instrument Sans and DM Mono from Google Fonts (SIL Open Font License).
 - Client logos are trademarks of their owners, shown as one-colour marks.

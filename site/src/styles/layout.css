@@ -385,7 +385,7 @@ main {
   .sheet--notes .sheet-inner > .sec-head,
   .sheet--clients .sheet-inner > .sec-head,
   .sheet--clients .lede { grid-column: 1 / 9; }
-  .sheet--contact .contact-panel { grid-column: 1 / 9; }
+  .sheet--contact .contact-panel { grid-column: 1 / 8; }   /* medium copy in columns 1-7 (spec 5.1): clears the 09 rose */
   .legal { grid-column: 1 / -1; }
   .footer-end { grid-column: 1 / -1; justify-self: start; }
 

@@ -49,9 +49,13 @@ export function initMarquee({ root = document.querySelector('.legend-strip'), sp
 
   let io = null;
   if (typeof IntersectionObserver === 'function') {
+    // On the landing view the strip's top sits exactly on the fold, and an edge-adjacent target reports
+    // isIntersecting = true with a ratio of 0: only a positive ratio counts as on screen. The 0.01 threshold makes the
+    // callback fire again on the first pixel of reveal (with [0] alone the threshold index would not change; review
+    // perf-10).
     io = new IntersectionObserver((entries) => {
-      for (const e of entries) root.classList.toggle('is-paused', !e.isIntersecting);
-    });
+      for (const e of entries) root.classList.toggle('is-paused', !(e.isIntersecting && e.intersectionRatio > 0));
+    }, { threshold: [0, 0.01] });
     io.observe(root);
   }
 

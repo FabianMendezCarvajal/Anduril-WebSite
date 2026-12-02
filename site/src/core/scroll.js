@@ -5,7 +5,7 @@
 //
 // Usage (main.js):
 //   const scroll = createScroll({ store, canvas });
-//   each tick (gsap ticker, spec 7.8): scroll.raf(timeMs); const sample = scroll.sample();
+//   each tick (core/ticker.js, spec 7.8): scroll.raf(timeMs); const sample = scroll.sample();
 //   UI callbacks: scrollTo(targetEl, { immediate }) and remeasure() (03 details toggles, 04 tab changes, 07 try mode,
 //   the form's success or error, the hero sky panel); onMenu → scroll.lock(open).
 //   focusTarget(el) (exported): move keyboard focus to where an in-page jump landed, without a second (native) scroll
@@ -15,6 +15,9 @@
 // reduced motion and destroyed / recreated live when either changes. With Lenis on, same-page anchor links and
 // scrollTo() go through it (the 88 px header offset comes from the targets' CSS scroll-margin-top, which Lenis
 // honours); with Lenis off, anchors stay native and scrollTo() uses window.scrollTo (smooth unless reduced motion).
+// Nested scrollers carry data-lenis-prevent in index.html (the sky panel body, the narrow menu, the message textarea),
+// so the wheel scrolls them natively instead of the page; their overscroll-behavior: contain stops the chaining
+// (review int-06). Cheaper than Lenis' allowNestedScroll, which reads computed styles on every wheel event.
 //
 // The cache (re-measured on a ResizeObserver on <main> and the footer, debounced 100 ms; on window resize;
 // document.fonts.ready; and every remeasure() call):
@@ -86,7 +89,8 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]
 export function focusTarget(el) {
   if (!(el instanceof HTMLElement)) return;
   if (!el.matches(FOCUSABLE)) el.setAttribute('tabindex', '-1');
-  el.focus({ preventScroll: true });
+  // Through the prototype: on a <form>, `el.focus` can be a control named "focus" (the 09 form's select is).
+  HTMLElement.prototype.focus.call(el, { preventScroll: true });
 }
 
 /**
@@ -245,7 +249,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
       lenis = new Lenis({
         smoothWheel: true,
         syncTouch: false,          // touch scrolling stays native
-        autoRaf: false,            // driven by the gsap ticker through raf()
+        autoRaf: false,            // driven by the frame ticker (core/ticker.js) through raf()
         anchors: false,            // same-page anchors are routed below, so module handlers keep priority
         respectReducedMotion: true,
       });

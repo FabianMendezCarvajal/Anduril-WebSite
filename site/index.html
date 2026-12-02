@@ -40,9 +40,12 @@
     } catch (e) {}
     if (plain) cl.add('plain-map');
 
-    // WebGL2 probe; the probe context is released at once.
-    var ok = false;
-    try {
+    // WebGL2 probe; the probe context is released at once. After two context losses in this session (counted by
+    // world/index.js under STORAGE.glLosses) the fallback is permanent (spec 2.3): skip the probe, so a reload keeps
+    // the planisphere from first paint instead of rebuilding a world that already failed twice (review perf-07).
+    var ok = false, losses = 0;
+    try { losses = +w.sessionStorage.getItem('anduril-gl-losses') || 0; } catch (e) {}
+    if (losses < 2) try {
       var c = d.createElement('canvas');
       var gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
       if (gl) {
@@ -152,7 +155,7 @@
   </div>
 </header>
 
-<nav id="site-menu" class="site-menu" aria-label="Sheets" hidden>
+<nav id="site-menu" class="site-menu" aria-label="Sheets" data-lenis-prevent hidden>
   <ol class="site-menu-list">
     <li><a href="#top"><span class="site-menu-no">01</span>The sky</a></li>
     <li><a href="#terrain"><span class="site-menu-no">02</span>Terrain</a></li>
@@ -222,13 +225,13 @@
           <span class="sky-summary-narrow">Turn the sky</span>
           <span class="sky-summary-caret" aria-hidden="true"></span>
         </summary>
-        <div class="sky-panel-body" role="group" aria-label="Sky chart controls">
+        <div class="sky-panel-body" role="group" aria-label="Sky chart controls" data-lenis-prevent>
           <p id="sky-caption" class="sky-caption">The sky above you, now.</p>
 
           <div class="sky-time">
             <div class="sky-time-head">
               <label class="mono-label" for="sky-time">Turn the sky</label>
-              <output id="sky-offset" class="sky-offset" for="sky-time">Now</output>
+              <output id="sky-offset" class="sky-offset" for="sky-time" aria-live="off">Now</output>
             </div>
             <input id="sky-time" class="range" type="range" min="-168" max="168" step="1" value="0" aria-valuetext="Now">
             <div class="sky-steps">
@@ -1121,7 +1124,7 @@
               <span class="survey-bar" style="--v: 41" aria-hidden="true"><span class="survey-bar-fill"></span></span>
               <data class="survey-value" value="41">41</data>
               <input id="survey-range-0" class="survey-range range" type="range" min="0" max="100" step="1" value="41" aria-labelledby="dim-name-0">
-              <output class="survey-output" for="survey-range-0">41</output>
+              <output class="survey-output" for="survey-range-0" aria-live="off">41</output>
             </li>
             <li class="survey-row" data-dim="1" tabindex="0">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-ring"/></svg>
@@ -1129,7 +1132,7 @@
               <span class="survey-bar" style="--v: 33" aria-hidden="true"><span class="survey-bar-fill"></span></span>
               <data class="survey-value" value="33">33</data>
               <input id="survey-range-1" class="survey-range range" type="range" min="0" max="100" step="1" value="33" aria-labelledby="dim-name-1">
-              <output class="survey-output" for="survey-range-1">33</output>
+              <output class="survey-output" for="survey-range-1" aria-live="off">33</output>
             </li>
             <li class="survey-row" data-dim="2" tabindex="0">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-square"/></svg>
@@ -1137,7 +1140,7 @@
               <span class="survey-bar" style="--v: 68" aria-hidden="true"><span class="survey-bar-fill"></span></span>
               <data class="survey-value" value="68">68</data>
               <input id="survey-range-2" class="survey-range range" type="range" min="0" max="100" step="1" value="68" aria-labelledby="dim-name-2">
-              <output class="survey-output" for="survey-range-2">68</output>
+              <output class="survey-output" for="survey-range-2" aria-live="off">68</output>
             </li>
             <li class="survey-row" data-dim="3" tabindex="0">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-tri"/></svg>
@@ -1145,7 +1148,7 @@
               <span class="survey-bar" style="--v: 52" aria-hidden="true"><span class="survey-bar-fill"></span></span>
               <data class="survey-value" value="52">52</data>
               <input id="survey-range-3" class="survey-range range" type="range" min="0" max="100" step="1" value="52" aria-labelledby="dim-name-3">
-              <output class="survey-output" for="survey-range-3">52</output>
+              <output class="survey-output" for="survey-range-3" aria-live="off">52</output>
             </li>
             <li class="survey-row" data-dim="4" tabindex="0">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-x"/></svg>
@@ -1153,7 +1156,7 @@
               <span class="survey-bar" style="--v: 27" aria-hidden="true"><span class="survey-bar-fill"></span></span>
               <data class="survey-value" value="27">27</data>
               <input id="survey-range-4" class="survey-range range" type="range" min="0" max="100" step="1" value="27" aria-labelledby="dim-name-4">
-              <output class="survey-output" for="survey-range-4">27</output>
+              <output class="survey-output" for="survey-range-4" aria-live="off">27</output>
             </li>
           </ol>
           <div class="survey-findings">
@@ -1181,14 +1184,14 @@
               <circle class="contour" cx="130" cy="132" r="30.7"/>
               <circle class="contour" cx="130" cy="132" r="8.6"/>
               <use class="survey-peak" href="#s-dot" x="124" y="126" width="12" height="12"/>
-              <text class="survey-map-label" x="130" y="222" text-anchor="middle">DATA QUALITY<tspan class="survey-map-value" dx="8">41</tspan></text>
+              <text class="survey-map-label" x="130" y="222" text-anchor="middle"><tspan class="survey-map-name">DATA QUALITY</tspan><tspan class="survey-map-value" dx="8">41</tspan></text>
             </g>
             <g class="survey-hill" data-dim="1">
               <circle class="contour" cx="292" cy="94" r="60"/>
               <circle class="contour" cx="292" cy="94" r="38.8"/>
               <circle class="contour" cx="292" cy="94" r="16.9"/>
               <use class="survey-peak" href="#s-ring" x="286" y="88" width="12" height="12"/>
-              <text class="survey-map-label" x="292" y="22" text-anchor="middle">INTEGRATION HEALTH<tspan class="survey-map-value" dx="8">33</tspan></text>
+              <text class="survey-map-label" x="292" y="22" text-anchor="middle"><tspan class="survey-map-name">INTEGRATION HEALTH</tspan><tspan class="survey-map-value" dx="8">33</tspan></text>
             </g>
             <g class="survey-hill" data-dim="2">
               <circle class="contour" cx="436" cy="214" r="76"/>
@@ -1198,7 +1201,7 @@
               <circle class="contour contour--index" cx="436" cy="214" r="30.4"/>
               <circle class="contour" cx="436" cy="214" r="19.4"/>
               <use class="survey-peak" href="#s-square" x="430" y="208" width="12" height="12"/>
-              <text class="survey-map-label" x="436" y="124" text-anchor="middle">SECURITY &amp; ACCESS<tspan class="survey-map-value" dx="8">68</tspan></text>
+              <text class="survey-map-label" x="436" y="124" text-anchor="middle"><tspan class="survey-map-name">SECURITY &amp; ACCESS</tspan><tspan class="survey-map-value" dx="8">68</tspan></text>
             </g>
             <g class="survey-hill" data-dim="3">
               <circle class="contour" cx="186" cy="312" r="70.5"/>
@@ -1207,13 +1210,13 @@
               <circle class="contour" cx="186" cy="312" r="28.1"/>
               <circle class="contour contour--index" cx="186" cy="312" r="10.9"/>
               <use class="survey-peak" href="#s-tri" x="180" y="306" width="12" height="12"/>
-              <text class="survey-map-label" x="186" y="404" text-anchor="middle">ADOPTION<tspan class="survey-map-value" dx="8">52</tspan></text>
+              <text class="survey-map-label" x="186" y="404" text-anchor="middle"><tspan class="survey-map-name">ADOPTION</tspan><tspan class="survey-map-value" dx="8">52</tspan></text>
             </g>
             <g class="survey-hill" data-dim="4">
               <circle class="contour" cx="380" cy="364" r="54.7"/>
               <circle class="contour" cx="380" cy="364" r="30.1"/>
               <use class="survey-peak" href="#s-x" x="374" y="358" width="12" height="12"/>
-              <text class="survey-map-label" x="380" y="438" text-anchor="middle">REPORTING TRUST<tspan class="survey-map-value" dx="8">27</tspan></text>
+              <text class="survey-map-label" x="380" y="438" text-anchor="middle"><tspan class="survey-map-name">REPORTING TRUST</tspan><tspan class="survey-map-value" dx="8">27</tspan></text>
             </g>
           </g>
           <text class="survey-map-key" x="0" y="458">CONTOUR INTERVAL 10 · INDEX 50</text>
@@ -1311,7 +1314,7 @@
           </dl>
         </div>
 
-        <form id="survey-form" class="survey-form" name="survey" method="POST" action="/?sent=1#contact" data-netlify="true" netlify-honeypot="website" aria-describedby="form-hint">
+        <form id="survey-form" class="survey-form" name="survey" method="POST" action="/?sent=1#form-status" data-netlify="true" netlify-honeypot="website" aria-describedby="form-hint">
           <input type="hidden" name="form-name" value="survey">
           <div class="hp-field" aria-hidden="true">
             <label for="f-website">Leave this field empty</label>
@@ -1353,7 +1356,7 @@
           </div>
           <div class="field">
             <label for="f-message">What is not working today?</label>
-            <textarea id="f-message" name="message" rows="5" required aria-describedby="f-message-error" placeholder="Sales, finance and operations each report a different number, and three systems hold three versions of the customer."></textarea>
+            <textarea id="f-message" name="message" rows="5" data-lenis-prevent required aria-describedby="f-message-error" placeholder="Sales, finance and operations each report a different number, and three systems hold three versions of the customer."></textarea>
             <p id="f-message-error" class="field-error"></p>
           </div>
           <div class="form-foot">

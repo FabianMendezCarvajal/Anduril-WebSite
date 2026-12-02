@@ -162,7 +162,9 @@ function writeLosses(n) {
  *           FrameState (or the sky, the size, or an invalidate()) changed since the last render. Returns true if it rendered.
  * @property {(view?: {w?:number,h?:number,dpr?:number}) => boolean} resize
  *           Resize to `view` (CSS px; default: the canvas's CSS box). On touch devices a change of height alone up to
- *           120 px is ignored. dpr defaults to quality.dpr(w, h). Returns true if the size changed.
+ *           120 px is ignored, unless window.devicePixelRatio changed since the last resize. dpr defaults to
+ *           quality.dpr(w, h), which reads the live ratio. Returns true if the size changed. main.js calls it on
+ *           window resize and when it sees devicePixelRatio change (zoom, a monitor of another density).
  * @property {(q: import('../core/quality.js').TierConfig) => void} setQuality   apply a tier config (modules + DPR)
  * @property {() => {x:number,y:number,r:number,visible:boolean}} projectRose
  *           Rose centre in viewport CSS px and its radius (the W tip circle, r = 3.92) in px. Reused object.
@@ -285,18 +287,24 @@ export async function createWorld(opts) {
 
   // --- size ----------------------------------------------------------------------------------------------------
   let sized = false;
+  let lastRatio = 0;   // the raw window.devicePixelRatio at the last accepted resize (not the budgeted ctx.view.dpr)
   function resize(view = {}) {
     if (disposed) return false;
     const w = Math.max(1, Math.round(view.w || canvas.clientWidth || (typeof innerWidth !== 'undefined' ? innerWidth : 1)));
     const h = Math.max(1, Math.round(view.h || canvas.clientHeight || (typeof innerHeight !== 'undefined' ? innerHeight : 1)));
-    // Touch rule (spec 2.3): ignore address-bar jumps (same width, height within 120 CSS px).
-    if (sized && quality.coarse && w === ctx.view.w && Math.abs(h - ctx.view.h) <= SCREEN.TOUCH_RESIZE_DH && !view.force) return false;
+    // Touch rule (spec 2.3): ignore address-bar jumps (same width, height within 120 CSS px), unless the device pixel
+    // ratio itself changed (zoom, another screen; review perf-01). The raw ratio is compared, not quality.dpr(w, h):
+    // where the pixel budget binds, the budgeted ratio moves with the height and would defeat the rule.
+    const ratio = (typeof devicePixelRatio === 'number' && devicePixelRatio > 0) ? devicePixelRatio : 1;
+    if (sized && quality.coarse && w === ctx.view.w && Math.abs(h - ctx.view.h) <= SCREEN.TOUCH_RESIZE_DH
+      && ratio === lastRatio && !view.force) return false;
     const dpr = view.dpr || quality.dpr(w, h);
-    if (sized && w === ctx.view.w && h === ctx.view.h && dpr === ctx.view.dpr) return false;
+    if (sized && w === ctx.view.w && h === ctx.view.h && dpr === ctx.view.dpr) { lastRatio = ratio; return false; }
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     ctx.view.w = w; ctx.view.h = h; ctx.view.dpr = dpr;
     sized = true;
+    lastRatio = ratio;
     for (const { m } of mounted) if (typeof m.resize === 'function') m.resize(ctx.view);
     dirty = true;
     return true;

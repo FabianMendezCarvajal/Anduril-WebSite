@@ -1285,6 +1285,13 @@
 }
 .survey-hill { transition: opacity .3s var(--ease); }
 .survey-map.has-focus .survey-hill:not(.is-focus) { opacity: .45; }
+/* Compact map (rendered under 480 px wide; ui/survey.js sets .is-compact and --u, viewBox units per CSS px): full
+   labels would be 5-7 px type there, so each name gives way and its value stands beside the hill as a spot height
+   (the card rows above list the names with the same symbols). Sizes are real px times --u; ui/survey.js sizes the
+   peak symbols itself (review resp-09). */
+.survey-map.is-compact .survey-map-name { display: none; }
+.survey-map.is-compact .survey-map-label { font-size: calc(12px * var(--u, 1)); letter-spacing: .06em; }
+.survey-map.is-compact .survey-map-key { font-size: calc(9.5px * var(--u, 1)); }
 
 /* --------------------------------------------------------------------------
    08 · The map-maker: rose note and principles
@@ -1460,7 +1467,20 @@
 }
 .form-foot .btn-solid { background: #F4EFE4; color: #143D31; border-color: #F4EFE4; }
 .form-foot .btn-solid:hover { background: #E9E2D0; }
-.form-foot .btn[aria-disabled="true"] { cursor: default; }
+/* The inactive submit, while sending and once sent (review a11y-07): ui/contact.js sets aria-disabled, not disabled,
+   so keyboard focus stays on the button. It is dimmed by colour rather than opacity, so the --focus ring around it
+   keeps full strength, and it loses its hover cues. */
+.form-foot .btn[aria-disabled="true"],
+.form-foot .btn[aria-disabled="true"]:hover {
+  cursor: default;
+  color: rgba(244, 239, 228, .62);
+  background: transparent;
+  border-color: rgba(244, 239, 228, .38);
+}
+.form-foot .btn[aria-disabled="true"] .i-arrow { transform: none; }
+@media (forced-colors: active) {
+  .form-foot .btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
+}
 .form-hint { font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 34ch; }
 .form-status {
   font-family: var(--f-mono);
@@ -1469,11 +1489,15 @@
   letter-spacing: .08em;
   color: #F4EFE4;
 }
-.form-status:not(:empty) {
+.form-status:not(:empty),
+.no-js .form-status:target {
   padding: 12px 14px;
   border: 1px solid var(--rule);
   border-left: 2px solid var(--gilt);
 }
+/* The no-JS return of the native post (action "/?sent=1#form-status"): ui/contact.js cannot write the thank-you
+   line, so the fragment target prints it (review int-09). */
+.no-js .form-status:target:empty::before { content: "Thank you. A consultant will reply within one business day."; }
 /* Honeypot for Netlify Forms: off screen, out of the tab order. */
 .hp-field {
   position: absolute !important;
@@ -1749,7 +1773,9 @@
 
   .legend-item { font-size: 14px; padding: 16px 20px; }
   .range { height: 44px; }
-  .survey-map-label { font-size: 13px; }
+  /* 11.5 units: larger than the wide 10.5, yet 'SECURITY & ACCESS 68' still clears the Integration ring (at 13 it was
+     crossed); phone widths switch to the compact map instead (review resp-09). */
+  .survey-map-label { font-size: 11.5px; }
   .legend-pause { padding-inline: 14px; }
   .legend-pause-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

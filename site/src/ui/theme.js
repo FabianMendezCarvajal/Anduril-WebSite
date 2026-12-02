@@ -13,8 +13,9 @@
 // night tween therefore follows the CSS transition's own clock when there is one (the --paper CSSTransition, found
 // once per toggle through the Web Animations API): 0 while it is pending, then ease(currentTime / duration), which
 // also mirrors the browser's shortened duration when a toggle reverses a running transition. Without such a transition
-// (no @property support, tokens changed elsewhere) it runs on the gsap ticker's clock for the same duration. The tick
-// is a prioritised gsap.ticker callback, so store.night is current before the main loop's director reads it.
+// (no @property support, tokens changed elsewhere) it runs on the frame ticker's clock (core/ticker.js) for the same
+// duration. The tick is a prioritised ticker callback, so store.night is current before the main loop's director reads
+// it; it removes itself from inside the tick when done, which the ticker allows without skipping the main loop.
 //
 // Signature (wired by main.js):
 //   import { initTheme } from './ui/theme.js';
@@ -28,9 +29,9 @@
 // Options: { store, root = <html>, button = #theme-toggle, storageKey = STORAGE.theme }.
 // Store fields written: theme ('light'|'dark'), night (0..1, tweened). Reads: reducedMotion (or the media query).
 
-import { gsap } from 'gsap';
 import { STORAGE } from '../config.js';
 import { easeTheme } from '../core/tween.js';
+import { ticker } from '../core/ticker.js';
 
 const DURATION = 1.2;          // seconds, the token transition in tokens.css
 const DURATION_REDUCED = 0.2;  // spec 5.4
@@ -108,7 +109,7 @@ export function initTheme({ store, root = document.documentElement, button = doc
   }
 
   function stop() {
-    if (ticking) { gsap.ticker.remove(tick); ticking = false; }
+    if (ticking) { ticker.remove(tick); ticking = false; }
     anim = null;
   }
 
@@ -144,7 +145,7 @@ export function initTheme({ store, root = document.documentElement, button = doc
     animDur = 0;
     startT = -1;
     ticking = true;
-    gsap.ticker.add(tick, false, true);   // prioritised: before the main loop's callback in the same tick
+    ticker.add(tick, false, true);   // prioritised: before the main loop's callback in the same tick
   }
 
   function reflect() {

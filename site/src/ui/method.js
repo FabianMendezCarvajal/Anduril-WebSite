@@ -16,8 +16,9 @@
 // :focus-visible) does not count, so a clicked ledger link never pins a waypoint while the wheel scrolls on.
 //
 // "Start this route" ([data-start-route="<id>"]) presets the 09 select #f-focus (and fires its change event, so
-// ui/contact.js inks the focus leg), then follows its #contact href (through scrollTo when given) and focuses the
-// #contact section, as the header's anchors do.
+// ui/contact.js inks the focus leg), then, through scrollTo when given, scrolls to the form (#survey-form) so the preset
+// select is in view, and focuses the select without a second scroll (review int-08, int-01; a touch tap focuses the
+// form instead, so no picker opens). A modified click, or no scrollTo, follows the link's own #contact href natively.
 //
 // Leg states come from the director: frame(f) applies f.method.active (.leg.is-active) and f.method.signed[k] > 0.5
 // (.leg.is-signed: the filled waypoint and the gilt tick on the Waypoint row) to the visible route's five legs,
@@ -191,11 +192,14 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
         focusSelect.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (typeof scrollTo !== 'function' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const target = document.getElementById('contact');
+      const target = document.getElementById('survey-form') || document.getElementById('contact');
       if (!target) return;
       e.preventDefault();
       scrollToTarget(target);
-      focusTarget(target);
+      // Keyboard activation or a fine pointer: focus the preset select, so the next Tab continues from it. A tap on a
+      // touch screen focuses the form instead: a <select> focused from a tap may open its picker (iOS).
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      focusTarget(focusSelect && (e.detail === 0 || !touch) ? focusSelect : target);
     }, on);
   });
 

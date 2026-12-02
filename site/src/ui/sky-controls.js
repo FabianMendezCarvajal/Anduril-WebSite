@@ -3,8 +3,11 @@
 // details#sky-panel holds:
 // - p#sky-caption: observer.caption(), rewritten on every observer change (time, place, and the 30 s tick).
 // - input#sky-time (native range, -168..168 h, step 1): input → observer.setOffsetHours(); arrows ±1 h natively,
-//   PageUp / PageDown ±24 h (handled here), Home / End natively. aria-valuetext = the caption.
-// - #sky-back / #sky-fwd (±1 h), #sky-now; output#sky-offset ('Now', '+3 h', '−2 h 30 min').
+//   PageUp / PageDown ±24 h (handled here), Home / End natively. aria-valuetext = the caption, except that the 30 s
+//   tick leaves it alone while the slider has focus (a focused slider re-announces on every change, and the minute
+//   rolling over is not the visitor's doing); leaving the slider refreshes it (review a11y-10).
+// - #sky-back / #sky-fwd (±1 h), #sky-now; output#sky-offset ('Now', '+3 h', '−2 h 30 min'), aria-live="off" in
+//   index.html: the slider's own value text speaks, so the output would only announce a second time.
 // - form#sky-place (#sky-lat, #sky-lon, Chart): validated (−90..90, −180..180) → observer.setPlace(lat, lon, 'manual').
 //   The inputs show the current place with two decimals while they are not being edited.
 // - #sky-locate "Use my location": geolocation on click only (observer.locate(); never stored or sent). Failure shows a
@@ -172,7 +175,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     if (time) {
       const v = String(Math.round(sky.offsetHours));
       if (time.value !== v) time.value = v;
-      time.setAttribute('aria-valuetext', cap);
+      if (!(reason === 'tick' && document.activeElement === time)) time.setAttribute('aria-valuetext', cap);
     }
     if (offset) {
       const o = formatOffset(sky.offsetHours) || 'Now';
@@ -186,6 +189,8 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
 
   if (time) {
     time.addEventListener('input', () => observer.setOffsetHours(+time.value), on);
+    // Ticks skipped the value text while focused: bring it up to date once focus leaves (nobody hears it then).
+    time.addEventListener('blur', () => time.setAttribute('aria-valuetext', observer.caption()), on);
     time.addEventListener('keydown', (e) => {
       if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
       e.preventDefault();

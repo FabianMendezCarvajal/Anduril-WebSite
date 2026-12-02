@@ -11,7 +11,9 @@
 //   screen gradient comes from the world-space gradient and the pixel Jacobian (dFdx / dFdy of p), evaluated once in
 //   uniform control flow. Kites 0-6 are ink (pine by day, ivory at night or inside a pine panel, via nightAt(0)); kite 7,
 //   the long west point, is gilt in both themes. At night it carries a soft gilt light, exp(-max(sd7, 0) / 0.25) at
-//   25 % peak. The kites are evaluated only where r < 4.0 (the gilt kite and its light where r < 5.4).
+//   25 % peak. The kites are evaluated only where r < 4.0 (the gilt kite and its light where r < 5.4). The rose layer
+//   is faded by × (1 - 0.85 · calm · (1 - uFooter)) so it never prints at full strength under a calm rect's copy
+//   (review resp-05); at the footer it keeps full strength inside the calm mark band.
 //   uRoseAngle rotates the rose (and its light) about the centre, and nothing else: positive angles turn it the way
 //   azimuth increases (clockwise seen from above, north up); 0 puts the gilt point due west.
 // - Bezel. Hairlines at r = 4.46 and 5.34; ticks hang inward from 5.34 every 5° (0.12 long), 15° (0.20), 45° (0.28)
@@ -316,7 +318,11 @@ void main(){
       over(rose, ink, kiteCov(sdI, gI));
     }
     over(rose, uGilt, kiteCov(sd7, g7));
-    acc = rose * uRoseAlpha + acc * (1.0 - rose.a * uRoseAlpha);
+    // Calm rects quiet the rose as a layer too (review resp-05: at narrow 07 the kites ran under the gilt italic of the
+    // heading): 32 % at the nominal calm peak 0.8, 19 % under prefers-contrast: more. Not at the footer, where the
+    // rose is the subject inside the calm mark band (keep = 1 - uFooter).
+    float roseA = uRoseAlpha * (1.0 - 0.85 * calm * keep);
+    acc = rose * roseA + acc * (1.0 - rose.a * roseA);
   }
 
   if (acc.a < 0.002) discard;

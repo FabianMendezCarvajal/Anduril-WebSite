@@ -13,17 +13,19 @@
 //      world/terrain.js and bakes the base height field in an idle callback while the world chunk downloads.
 //   5. createWorld compiles every shader before its first frame; the first rendered frame adds html.world-ready, so
 //      the canvas fades in over 400 ms above the CSS poster, and the first-load intro (once per session) starts.
-// The loop (spec 7.8) runs on the gsap ticker: scroll → director → header → method legs → world → star tags → rose.
-// It does nothing while the page is hidden, and the world renders only frames whose state changed.
+// The loop (spec 7.8) runs on core/ticker.js, one requestAnimationFrame loop with gsap.ticker's clock (it replaced GSAP,
+// review perf-06): scroll → director → header → method legs → world → star tags → rose.
+// It does nothing while the page is hidden, and the world renders only frames whose state changed. Ticks that render
+// nothing feed quality.idle() (the governor's display cadence); a devicePixelRatio change re-sizes the world.
 //
 // URL parameters (all optional; for reproducible shots and sharing a sky): ?time=<ISO>&lat=<deg>&lon=<deg>[&place=…]
 // freeze the observer; ?quality=high|medium|low forces a tier; ?swgl allows software WebGL; ?plain turns the 3D off
 // (head script); ?debug exposes window.__anduril outside the dev server.
 
-import { gsap } from 'gsap';
 import 'lenis/dist/lenis.css';
 import { STUDIO, STORAGE } from './config.js';
 import { createStore } from './core/state.js';
+import { ticker } from './core/ticker.js';
 import { createObserver } from './astro/observer.js';
 import { createQuality } from './core/quality.js';
 import { createRig, layoutMode } from './core/camera-rig.js';
@@ -128,7 +130,7 @@ const routes = initRoutes({ store, scrollTo, onLayoutChange: remeasure });
 const method = initMethod({ store, scrollTo, onLayoutChange: remeasure });
 const survey = initSurvey({ store, scrollTo, onLayoutChange: remeasure });
 const rose = initRoseDrag({ store, projectRose: null });
-const contact = initContact({ store, onLayoutChange: remeasure });
+const contact = initContact({ store, scrollTo, onLayoutChange: remeasure });
 const fallbackSky = initFallbackSky({ store, observer });
 const plain = initPlainMap({ store, onDisable: disposeWorld, onEnable: () => scheduleWorld(true) });
 
@@ -180,27 +182,37 @@ function onWorldReady() {
   }
 }
 
-gsap.ticker.lagSmoothing(0);
-gsap.ticker.add((time, deltaMs) => {
+/** The device pixel ratio the world was last sized for (review perf-01: zoom or a move to another screen). */
+let seenRatio = devicePixelRatio;
+
+ticker.lagSmoothing(0);   // no-op, documents the contract: deltaMs is the real gap, clamped below
+ticker.add((time, deltaMs) => {
   if (document.hidden) return;
+  // A devicePixelRatio change (zoom without a viewport change, dragging the window to a monitor of another density)
+  // fires no reliable event: compare the ratio each tick (a plain property read, no layout) and re-measure.
+  if (world && devicePixelRatio !== seenRatio) { seenRatio = devicePixelRatio; world.resize(); }
   const dt = Math.min(Math.max(deltaMs, 0) / 1000, 0.1);
   scroll.raf(time * 1000);
   const S = scroll.sample();
   const f = director.frame(time, dt, S);
   header.frame(f);
   method.frame(f);
+  let rendered = false;
   if (world) {
-    const rendered = world.frame(f);
+    rendered = world.frame(f);
     if (rendered && worldPendingReady) { worldPendingReady = false; onWorldReady(); }
     updateHandoff(f, S);
     if (f.turning !== turning) { turning = f.turning; canvas.classList.toggle('is-turning', turning); }
   }
+  // Ticks that rendered nothing teach the governor the display's own cadence (review perf-02), from the first tick on,
+  // so a 30 Hz rAF is known before the intro renders continuously.
+  if (!rendered) quality.idle(Math.max(deltaMs, 0));
   tags.frame(f);
   rose.frame(f);
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { gsap.ticker.sleep(); quality.pause(); }
-  else { gsap.ticker.wake(); if (world) world.invalidate(); }
+  if (document.hidden) { ticker.sleep(); quality.pause(); }
+  else { ticker.wake(); if (world) world.invalidate(); }
 });
 
 // --- 6. The world (lazy, spec 5.3) -------------------------------------------------------------------------------------

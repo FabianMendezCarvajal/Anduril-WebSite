@@ -162,6 +162,22 @@ function fitSubjects(s) {
   return subj;
 }
 
+/** Stations whose subject keeps the wide screen x on medium (review resp-06); the others are pulled 25 % inward. */
+const MEDIUM_KEEP_SX = new Set(['07', '09']);
+
+// Narrow 09 (review resp-13). At the usual × 1.3 the rose ran off both edges of a phone (its N and S tips lie 3.04 to
+// the side) and its near E kite reached about 45 px into the pine contact panel. × 1.9 fits the width with about
+// 20 px to spare at 320 × 640. Vertically the rose then spans from the horizon at sy - 0.173 to the near tip at
+// sy + 0.276 of the canvas height, and the plate (52svh) starts a fixed number of px below the viewport top, so sy
+// follows the height: the rose is centred in a plate whose top sits NARROW_09_PLATE_TOP px down. That is between the
+// anchor landing (--anchor-offset, 72 px: the CTAs and the menu) and the acceptance hold (0.2 vh, 133 px on a
+// 390 × 664 phone, where the whole rose and the horizon are inside the plate).
+const NARROW_09_SCALE = 1.9;
+const NARROW_09_PLATE_TOP = 128;
+const NARROW_09_KEY = '09';
+/** Narrow 09's sy for a canvas `h` CSS px tall: 0.41 at 640, 0.40 at 664, 0.335 at 1024 (0.42 until fit() runs). */
+const narrow09Sy = (h) => (h > 0 ? Math.min(0.42, Math.max(0.32, 0.21 + NARROW_09_PLATE_TOP / h)) : 0.42);
+
 /**
  * Create the camera rig.
  * @param {{ mode?: 'wide'|'medium'|'narrow', side?: number, reducedMotion?: boolean }} [opts]
@@ -179,8 +195,9 @@ function fitSubjects(s) {
  * }}
  *
  * - setMode / setSide recompute the live station table (live az = 90 + s · (azN - 90); F = az09 + 90). Medium: fov + 4
- *   and sx pulled 25 % toward the centre. Narrow: sx 0.5, sy 0.45, fov 58 (sky) / 54 (ground), ground dist and height
- *   × 1.3. setSide also makes the next damp() snap (re-charting to the other hemisphere is not a flight).
+ *   and sx pulled 25 % toward the centre (except 07 and 09, which keep their wide sx). Narrow: sx 0.5, sy 0.45, fov 58
+ *   (sky) / 54 (ground), ground dist and height × 1.3, except 09: × 1.9, with sy from the canvas height given to fit()
+ *   (review resp-13). setSide also makes the next damp() snap (re-charting to the other hemisphere is not a flight).
  * - fit(view, copyRight, projectFn?) solves, for ground stations 04, 07, 08, 09 in wide and medium layouts, the factor
  *   f ∈ [1, 2] (bisection, 8 steps) on dist and height so the subject clears copyRight + 32 px and stays 24 px inside
  *   the right edge. Call on resize and after setMode / setSide. Returns the per-station factors (reused array).
@@ -212,6 +229,7 @@ export function createRig(opts = {}) {
   const tmp = { x: 0, y: 0, visible: false, depth: 0 };
   const footer = { sx: 0.5, sy: 0.5, height: 84 };
   let lastText = '', lastSheet = '', lastTenths = NaN;
+  let viewH = 0;                                            // canvas height from the last fit() (narrow 09's sy)
 
   function rebuild() {
     for (let i = 0; i < n; i++) {
@@ -222,11 +240,15 @@ export function createRig(opts = {}) {
       if (st.footer) continue;                                // the footer is solved from the window
       if (mode === 'medium') {
         p.fov = st.fov + 4;
-        p.sx = 0.5 + 0.75 * (st.sx - 0.5);
+        // 07 and 09 keep their wide sx: pulled toward the centre, the 07 hill label slid under the survey card and the
+        // 09 rose ran behind the contact panel, with the auto-fit already at its 2.0 cap (review resp-06).
+        if (!MEDIUM_KEEP_SX.has(st.key)) p.sx = 0.5 + 0.75 * (st.sx - 0.5);
       } else if (mode === 'narrow') {
         p.sx = 0.5; p.sy = 0.45;
         p.fov = st.ground ? 54 : 58;
-        if (st.ground) { p.dist = st.dist * 1.3; p.height = st.height * 1.3; }
+        if (st.key === NARROW_09_KEY) {
+          p.dist = st.dist * NARROW_09_SCALE; p.height = st.height * NARROW_09_SCALE; p.sy = narrow09Sy(viewH);
+        } else if (st.ground) { p.dist = st.dist * 1.3; p.height = st.height * 1.3; }
       }
     }
     if (mode === 'narrow') factors.fill(1);
@@ -284,7 +306,13 @@ export function createRig(opts = {}) {
 
     fit(view, copyRight, projectFn) {
       const proj = projectFn || project;
-      if (mode === 'narrow') { factors.fill(1); return factors; }
+      if (view && view.h > 0) viewH = view.h;
+      if (mode === 'narrow') {
+        // Narrow has no auto-fit; only 09's look point follows the height.
+        for (let i = 0; i < n; i++) if (STATIONS[i].key === NARROW_09_KEY) live[i].sy = narrow09Sy(viewH);
+        factors.fill(1);
+        return factors;
+      }
       const right = view.w - SCREEN.FIT_EDGE_GAP;
       // copyRight: one edge for every station, or a per-station array (each section's own [data-copy] column).
       const perStation = copyRight && typeof copyRight === 'object';

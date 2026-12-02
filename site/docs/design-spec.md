@@ -2,7 +2,7 @@
 
 Status: final, binding for the build. Owner decision: standalone site, keep the West identity, build the sky concept ("celestial"), instrument and sky first. Grafts from "terrain" and "paper" are listed where used. Every objection the judges raised against the celestial concept is answered in Appendix A.
 
-Stack: Vite + three@0.187.0 (WebGL2, `WebGLRenderer`, hand-written `ShaderMaterial`s) + gsap@3.15.1 (core and ticker only; ScrollTrigger is not imported) + lenis@1.3.30 (wheel smoothing only). Vanilla ES modules. No other runtime dependencies, no model files, no image textures, no render targets, no post-processing.
+Stack: Vite + three@0.187.0 (WebGL2, `WebGLRenderer`, hand-written `ShaderMaterial`s) + lenis@1.3.30 (wheel smoothing only). The frame loop is a small requestAnimationFrame ticker (`core/ticker.js`, gsap.ticker's API and clock); gsap@3.15.1 was planned for it but no longer ships (review perf-06; it is still listed in package.json until the lockfile is regenerated). Vanilla ES modules. No other runtime dependencies, no model files, no image textures, no render targets, no post-processing.
 
 ---
 
@@ -37,7 +37,7 @@ The visitor stands at their own place on the Earth, inside the real sky above th
 
 **Paper.** Day: sky ivory #F4EFE4 at the zenith blending to vellum #E9E2D0 over the lowest 12 degrees; ground vellum #E9E2D0. Night: sky pine-deep #0E2B23 at the zenith blending to pine-surface #123529 at the horizon; ground pine-deep #0E2B23. Flat areas render the brand hex exactly (verified by pixel test, tolerance 1/255).
 
-**The rose.** The exact geometry of `public/rose-on-ivory.svg`, drawn flat on the ground with analytic anti-aliasing. Seven points in pine (day) or ivory (night). The long west point is gilt #C9A14B in both themes. At night the west point carries a soft gilt light (an SDF falloff around the kite, 25 % peak), because gilt is a light, not a material.
+**The rose.** The exact geometry of `public/rose-on-ivory.svg`, drawn flat on the ground with analytic anti-aliasing. Seven points in pine (day) or ivory (night). The long west point is gilt #C9A14B in both themes. At night the west point carries a soft gilt light (an SDF falloff around the kite, 25 % peak), because gilt is a light, not a material. Where the rose runs under a calm rect (narrow 07, where it lies beneath the heading) the whole rose layer fades to about a third, except at the footer, where it is the subject.
 
 **Gilt budget (binding).** In any frame, the 3D scene contains at most two gilt elements:
 1. the rose's long west point (whenever the rose is in frame), and
@@ -101,7 +101,7 @@ Typical: 7 draw calls. Hard cap: 10. All sky objects and markers set `frustumCul
 - `outputColorSpace = SRGBColorSpace`, `toneMapping = NoToneMapping`. `ColorManagement.enabled = true`, so `new Color('#F4EFE4')` holds linear values.
 - Every `ShaderMaterial`: `toneMapped: false`, `transparent: true` (except the backdrop), `depthTest/depthWrite: false`. The fragment shader ends with `#include <colorspace_fragment>`. Write GLSL in three's default dialect (`attribute`, `varying`, `gl_FragColor`, `texture2D`); three compiles it as GLSL ES 3.00 on WebGL2, so `fwidth`/`dFdx` work without extensions.
 - Gradient dithering: in the backdrop only, after the colorspace include, add `(hash12(gl_FragCoord.xy) - 0.5) * 0.9 / 255.0` scaled by the gradient mask (0 in flat paper), so flat areas stay byte-exact.
-- The canvas is `position: fixed; inset: 0; width: 100vw; height: 100lvh; pointer-events: none` and `aria-hidden="true"`. On touch devices it is resized only when the width changes or the height changes by more than 120 CSS px (address-bar jumps are ignored).
+- The canvas is `position: fixed; inset: 0; width: 100vw; height: 100lvh; pointer-events: none` and `aria-hidden="true"`. On touch devices it is resized only when the width changes, the height changes by more than 120 CSS px (address-bar jumps are ignored) or the device pixel ratio changes. On every device the drawing buffer follows a devicePixelRatio change (zoom, a monitor of another density) without a reload.
 - Context loss: `webglcontextlost` calls `preventDefault()`, stops rendering and adds `html.world-lost` (shows the fallback figures); `webglcontextrestored` rebuilds the world. After a second loss in one session, the fallback becomes permanent (`html.no-webgl`).
 
 ### 2.4 Shared uniforms (`world/uniforms.js`)
@@ -410,7 +410,7 @@ Key derived screen facts at 1440 × 900 (aspect 1.6), used by the acceptance che
 - **Camera.** It comes down behind the rose on its east side (7 east of it, eye height 2.6), facing due west, pitched 10 deg down. The rose lies in the foreground, its long gilt point aimed at the W mark on the horizon. This is the Flame of the West.
 - **Gesture: your route west.** The five form waypoints (markers, group 2) stand along the 270 bearing, r = 8 to 52, as faint ink rings. Each field that becomes valid (name, company, work email, focus, message; any order) inks one more leg of a dotted route from the gilt tip toward the horizon, in the gilt slot, over 400 ms per leg, and fills its waypoint. Invalid or empty fields show nothing: no pencil dashes, no error look. Only on a confirmed successful submission (HTTP 2xx) does the last leg run to r = 90 (600 ms), where a final waypoint appears with the legend symbol of the chosen focus (a ring for "Not sure yet") and a projected label `SHEET 10 · YOUR SURVEY BEGINS`; the header readout turns to `SHEET 10 · 270.0° W`. A failed or unsent submission never triggers it.
 - **HTML.** A pine panel (94 %) over columns 1-7, with local night behind it through `uPineRect`. Inside: kicker "09 Coordinates", H2, the email as a large Fraunces link (`mailto:`), the three contact lines as DM Mono label + value (Response time / Working with / Next availability), and the form: labels above the fields; inputs ivory text on #123529 with 1 px #22493D borders that turn to an ivory underline and a 2 px gilt focus ring; "Where should we start?" select (transform, crm, data, custom, integrate, managed, unsure); textarea "What is not working today?"; the submit "Book the survey"; "No newsletter, no sequence. One reply from a consultant."; and a `role="status"` line. The Squarespace preview note is removed. Columns 8-12 stay open to the west.
-- **Submission.** `fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body })` with `form-name=survey` (Netlify Forms by default: `data-netlify="true"`, honeypot `netlify-honeypot="website"`). Success: the status line reads "Thank you. A consultant will reply within one business day." and the form becomes read-only. Error: "That did not go through. Please write to hello@your-domain.com." Without JS, the form posts natively to `action="/?sent=1#contact"`, and the page shows the thank-you line when `?sent=1` is present.
+- **Submission.** `fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body })` with `form-name=survey` (Netlify Forms by default: `data-netlify="true"`, honeypot `netlify-honeypot="website"`). Success: the status line reads "Thank you. A consultant will reply within one business day." and the form becomes read-only. Error: "That did not go through. Please write to hello@your-domain.com." Without JS, the form posts natively to `action="/?sent=1#form-status"`, and the page shows the thank-you line when `?sent=1` is present: the fragment lands the return page on the status line, which JS focuses (and a `.no-js .form-status:target` rule prints when JS is off).
 
 ### 3.14 Footer (station F: plan view, the mark)
 
@@ -448,10 +448,10 @@ Key derived screen facts at 1440 × 900 (aspect 1.6), used by the acceptance che
 | Mode | Condition | Grid and copy | 3D |
 |---|---|---|---|
 | wide | width >= 1200 | 12 columns, max 1360 px, gutter 24 px, margins clamp(16px, 4vw, 56px); sky sections copy in columns 1-6 (manifesto 1-7), instrument sections in columns 1-5; sheet frame inset 12 px | Stations as in 3.2 |
-| medium | 768 <= width < 1200 and aspect >= 1 | Copy in columns 1-7; logo grid 2 × 3 | fov + 4, `sx` pulled 25 % toward the centre, auto-fit |
+| medium | 768 <= width < 1200 and aspect >= 1 | Copy in columns 1-7; logo grid 2 × 3 | fov + 4, `sx` pulled 25 % toward the centre (07 and 09 keep their wide `sx`), auto-fit |
 | narrow | otherwise (phones, portrait tablets) | Single column, 16 px gutters, no horizontal scroll; sheet frame hidden; header readout hidden | "Figure between texts" (below) |
 
-**Narrow: figure between texts.** Sections 01b, 02, 03, 04, 07, 08, 09 begin with a transparent `.plate` (52svh, `aria-hidden`), which is that section's scroll anchor. The camera reaches the station when the plate's top passes the reading line, so the figure is framed while the plate is on screen. Station overrides: `sx = 0.5`, `sy = 0.45`; fov 58 for sky stations and 54 for ground stations; ground stations' dist and height × 1.3. The section's kicker and heading sit at the bottom of the plate over a calm rect. The copy follows on an opaque text panel (`--paper` at 0.97), so long copy never sits over the sky; the camera turns while panels cover the canvas. The hero has no plate: H1 at the top over a strong calm rect, and the sky controls collapse to a "Turn the sky" chip that opens the panel as a compact bottom sheet (caption, slider, ±1 h, Now; "Place and stars" folds into a nested section). While it is open the hero copy fades to 15 % and gives up its calm rect, the director lowers the horizon to just above the sheet, and the sheet closes on a scroll of 0.3 vh, a tap on the sky, or keyboard focus leaving it (review int-02, int-04, a11y-03). On wide, the open card moves the hero's look direction to the free band between the copy and the card. Sections 05 and 06 have no plate. The footer keeps its rose window (96 px).
+**Narrow: figure between texts.** Sections 01b, 02, 03, 04, 07, 08, 09 begin with a transparent `.plate` (52svh, `aria-hidden`), which is that section's scroll anchor. The camera reaches the station when the plate's top passes the reading line, so the figure is framed while the plate is on screen. Station overrides: `sx = 0.5`, `sy = 0.45`; fov 58 for sky stations and 54 for ground stations; ground stations' dist and height × 1.3, except 09: × 1.9 (the whole rose fits a phone's width) with `sy = clamp(0.21 + 128 / canvas height, 0.32, 0.42)`, which centres the rose in a plate whose top sits 128 px down (between the 72 px anchor landing and the 0.2 vh hold; review resp-13). The section's kicker and heading sit at the bottom of the plate over a calm rect. The copy follows on an opaque text panel (`--paper` at 0.97), so long copy never sits over the sky; the camera turns while panels cover the canvas. The hero has no plate: H1 at the top over a strong calm rect, and the sky controls collapse to a "Turn the sky" chip that opens the panel as a compact bottom sheet (caption, slider, ±1 h, Now; "Place and stars" folds into a nested section). While it is open the hero copy fades to 15 % and gives up its calm rect, the director lowers the horizon to just above the sheet, and the sheet closes on a scroll of 0.3 vh, a tap on the sky, or keyboard focus leaving it (review int-02, int-04, a11y-03). On wide, the open card moves the hero's look direction to the free band between the copy and the card. Sections 05 and 06 have no plate. The footer keeps its rose window (96 px).
 
 ### 5.2 Quality tiers (`core/quality.js`)
 
@@ -465,11 +465,11 @@ The tier is chosen before the renderer is created (antialias must be known) and 
 
 `dpr = min(devicePixelRatio, cap, sqrt(budget / (cssW · cssH)))`.
 
-**Governor.** While frames render continuously, keep a rolling mean of the last 60 frame times. Above 20 ms for 2 s: lower the DPR by 0.25 (floor 1.0); once at the floor, drop one tier (star draw range; on low the Milky Way's day stipple turns off). It never steps back up within a session, so quality cannot oscillate. Override with `?quality=high|medium|low`.
+**Governor.** While frames render continuously, keep a rolling mean of the last 60 frame times. Above max(20 ms, 1.25 × the display's own tick interval, learned from ticks that rendered nothing, so a 30 Hz or 50 Hz rAF is not read as a slow GPU) for 2 s: lower the DPR by 0.25 (floor 1.0); once at the floor, drop one tier (star draw range; on low the Milky Way's day stipple turns off). It never steps back up within a session, so quality cannot oscillate. Override with `?quality=high|medium|low`.
 
 ### 5.3 Performance budget
 
-- **Render on demand.** A dirty flag is set by scroll movement, resize, camera damping not yet converged (|Δ| > 1e-4), active tweens or springs, star-hover pointer moves, label changes, and the observer's 30-second tick (only that one frame). An idle page issues zero draws. The gsap ticker keeps running; when idle, its callback does no work beyond the dirty check. Everything pauses on `document.hidden`.
+- **Render on demand.** A dirty flag is set by scroll movement, resize, camera damping not yet converged (|Δ| > 1e-4), active tweens or springs, star-hover pointer moves, label changes, and the observer's 30-second tick (only that one frame). An idle page issues zero draws. The frame ticker keeps running; when idle, its callback does no work beyond the dirty check. Everything pauses on `document.hidden`.
 - **Draw calls.** 7 typical, cap 10.
 - **Geometry.** Under 6,000 triangles plus at most 5,080 points. Ground disc 128 segments, instrument disc 128, constellations 1,090 quads at most.
 - **GPU memory.** Under 8 MB beyond the framebuffer: at most 7 height fields × 512 KB (typically 2-3 resident), Milky Way 10 KB, no render targets.
@@ -482,7 +482,7 @@ The tier is chosen before the renderer is created (antialias must be known) and 
   3. `main.js` initialises the UI.
   4. After `load` plus `requestIdleCallback` (timeout 1,200 ms), `import('./world/index.js')` loads three and the star data.
   5. Then `compileAsync`, the first render, and the canvas fading in over 400 ms above a CSS poster (paper with the hero's horizon line at 78 %).
-- **Bundle (gzip).** three tree-shaken about 140 KB, gsap core 27 KB, lenis 5 KB, app about 35 KB, sky-data about 45 KB (in the lazy world chunk; the fallback imports it lazily too).
+- **Bundle (gzip).** three tree-shaken about 140 KB, lenis 5 KB (no gsap: the ticker is `core/ticker.js`), app about 35 KB, sky-data about 45 KB (in the lazy world chunk; the fallback imports it lazily too).
 
 ### 5.4 Reduced motion (`prefers-reduced-motion: reduce`, followed live via `matchMedia`)
 
@@ -551,7 +551,8 @@ site/
    │  └─ star-names.js        55 named stars (Appendix B) + matcher                                        ~80
    ├─ core/                   (no three.js imports)
    │  ├─ state.js             tiny store: get/set/subscribe                                                ~70
-   │  ├─ tween.js             tween(), spring(), easings (gsap only for theme/intro timelines)             ~100
+   │  ├─ tween.js             tween(), spring(), easings (no animation library)                           ~100
+   │  ├─ ticker.js            the rAF frame loop: add/remove/sleep/wake, gsap.ticker's clock               ~110
    │  ├─ scroll.js            Lenis, anchor cache, reading line, calm/pine/window rects, leg rects         ~220
    │  ├─ camera-rig.js        stations, interpolation, damping, auto-fit, footer solve, readout text       ~220
    │  ├─ director.js          store + scroll sample → FrameState; springs; gilt slot                       ~280
@@ -780,8 +781,8 @@ Gilt slot rule: index 3 with an active bearing → bearing; index 4 → method; 
 ### 7.8 Main loop (`main.js`)
 
 ```js
-gsap.ticker.lagSmoothing(0);
-gsap.ticker.add((time, deltaMs) => {
+import { ticker } from './core/ticker.js';   // gsap.ticker's API and clock (lagSmoothing(0)), no GSAP
+ticker.add((time, deltaMs) => {
   const dt = Math.min(deltaMs / 1000, 0.1);
   scroll.raf(time * 1000);
   const sample = scroll.sample();

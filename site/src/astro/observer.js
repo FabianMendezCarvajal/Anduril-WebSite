@@ -81,14 +81,38 @@ function dateTimeFormat(timeZone) {
   return f;
 }
 
+/** The wall-clock parts of `date` in `timeZone` (default: the browser's): { year, month, day, hour, minute }. */
+function zoneParts(date, timeZone) {
+  const p = {};
+  for (const part of dateTimeFormat(timeZone).formatToParts(date)) p[part.type] = part.value;
+  return p;
+}
+
+/**
+ * The place's local mean time, 'HH:MM' (UTC + lonDeg / 15 h, rounded to the minute), or '' when the visitor's clock
+ * (`timeZone`) is within an hour of it, where it would only repeat the clock (review int-11).
+ * @param {Date} date
+ * @param {number} lonDeg
+ * @param {string} [timeZone]
+ */
+export function formatLocalMeanTime(date, lonDeg, timeZone) {
+  const p = zoneParts(date, timeZone);
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, p.hour === '24' ? 0 : +p.hour, +p.minute);
+  const zoneMin = (wall - Math.floor(date.getTime() / 60000) * 60000) / 60000;   // the visitor's UTC offset
+  const lmtMin = lonDeg * 4;                                                     // 15° per hour
+  if (Math.abs(zoneMin - lmtMin) < 60) return '';
+  const day = 24 * 60;
+  const t = ((Math.round(date.getTime() / 60000 + lmtMin) % day) + day) % day;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
 /**
  * 'Tue 1 Dec 2026, 21:14' in the given IANA time zone (default: the browser's).
  * @param {Date} date
  * @param {string} [timeZone]
  */
 export function formatDateTime(date, timeZone) {
-  const p = {};
-  for (const part of dateTimeFormat(timeZone).formatToParts(date)) p[part.type] = part.value;
+  const p = zoneParts(date, timeZone);
   const y = +p.year, m = +p.month, d = +p.day;
   const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const hh = p.hour === '24' ? '00' : p.hour;
@@ -99,12 +123,22 @@ export function formatDateTime(date, timeZone) {
  * The caption (spec 7.5):
  * 'Tue 1 Dec 2026, 21:14 · Bogotá (approx.) · 4.7° N, 74.1° W · Sun 46° below the horizon · Moon waning crescent, 41 % lit'.
  * The place segment is left out when the place has no name (then a guessed position adds '(approx.)' to the
- * coordinates). The time is shown on the visitor's clock (`timeZone`, default the browser's zone).
+ * coordinates). The time is shown on the visitor's clock (`timeZone`, default the browser's zone). For a place the
+ * visitor chose (source 'manual', including ?lat=&lon=, or 'studio') that clock may belong to another part of the
+ * world, so it is labelled 'your time' and, when it is an hour or more from the place's local mean time, followed by
+ * that: 'Wed 2 Dec 2026, 02:00 your time (≈ 12:05 local mean time) · 33.9° S, 151.2° E · Sun 78° above the horizon …'
+ * (review int-11: 2 a.m. with the Sun high read as an error). 'timezone' and 'geolocation' places are unchanged.
  * @param {SkyState} st
  * @param {{ timeZone?: string }} [opts]
  */
 export function formatCaption(st, opts = {}) {
-  const parts = [formatDateTime(st.date, opts.timeZone)];
+  let when = formatDateTime(st.date, opts.timeZone);
+  if (st.source === 'manual' || st.source === 'studio') {
+    when += ' your time';
+    const lmt = formatLocalMeanTime(st.date, st.lonDeg, opts.timeZone);
+    if (lmt) when += ` (≈ ${lmt} local mean time)`;
+  }
+  const parts = [when];
   const coords = formatLatLon(st.latDeg, st.lonDeg);
   if (st.place) {
     parts.push(st.guessed ? `${st.place} (approx.)` : st.place);

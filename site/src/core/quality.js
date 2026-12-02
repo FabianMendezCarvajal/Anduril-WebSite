@@ -7,7 +7,13 @@
 //   if (quality.refine(renderer)) …                     // may promote medium → high from the GPU string
 //   renderer.setPixelRatio(quality.dpr(cssW, cssH));
 //   each continuously rendered frame: const act = quality.frame(ms);   // 'dpr' → resize, 'tier' → apply quality.q
+//   each tick that did not render: quality.idle(ms);    // learns the display's own tick interval (review perf-02)
 //   after a pause in rendering: quality.pause();
+//
+// The governor judges the tick interval of rendered frames (the only cost a page can see without a GPU timer), but
+// against the display's own cadence: a 30 Hz rAF (iOS Low Power Mode, battery savers) or a 48-50 Hz panel ticks at
+// 21-33 ms however cheap the frame is, so the slow-frame limit is max(20 ms, 1.25 × cadence), where the cadence is
+// learned from ticks that rendered nothing (review perf-02).
 
 /**
  * @typedef {object} TierConfig
@@ -41,11 +47,20 @@ const HIGH_GPU = /NVIDIA|AMD|Radeon|Apple M/i;
 const GOV_WINDOW = 60;        // frames in the rolling mean
 const GOV_LIMIT_MS = 20;      // mean frame time above this …
 const GOV_HOLD_S = 2;         // … for this long triggers one step down
+const GOV_CADENCE_K = 1.25;   // … or above this multiple of the display's idle tick interval, when that is longer
+const CADENCE_UP = 0.05;      // idle-interval follower: rises slowly (busy load-time ticks barely move it) …
+const CADENCE_DOWN = 0.2;     // … and falls fast, so it settles just under the mean interval (a low percentile)
+const CADENCE_MIN_MS = 4;     // idle intervals outside 4-50 ms are not display ticks (long tasks, background tabs)
+const CADENCE_MAX_MS = 50;
 const DPR_STEP = 0.25;
 const DPR_FLOOR = 1.0;
 const DPR_MIN = 0.5;          // the pixel budget never takes the ratio below this
 
-/** Read the environment safely (works in Node, where it returns neutral values). */
+/**
+ * Read the environment safely (works in Node, where it returns neutral values). devicePixelRatio is a live getter:
+ * browser zoom and moving the window to a monitor of another density change it mid-session, and dpr() must follow
+ * (review perf-01). An injected opts.env keeps whatever it holds (tests stay deterministic).
+ */
 function readEnv() {
   const g = typeof globalThis !== 'undefined' ? globalThis : {};
   const nav = g.navigator || {};
@@ -58,7 +73,7 @@ function readEnv() {
     minScreen: Math.min(scr.width || 1440, scr.height || 900),
     deviceMemory: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 0,
     cores: typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 0,
-    devicePixelRatio: g.devicePixelRatio || 1,
+    get devicePixelRatio() { return g.devicePixelRatio || 1; },
   };
 }
 
@@ -96,19 +111,23 @@ function configFor(name, env) {
  *   (tests).
  * @returns {{
  *   readonly tier: 'high'|'medium'|'low', readonly q: TierConfig, readonly forced: boolean, readonly coarse: boolean,
- *   readonly gpu: string, readonly lastDpr: number,
+ *   readonly gpu: string, readonly lastDpr: number, readonly cadence: number,
  *   refine: (rendererOrGl: object) => boolean,
  *   dpr: (cssW: number, cssH: number) => number,
  *   frame: (ms: number) => 'none'|'dpr'|'tier',
+ *   idle: (ms: number) => void,
  *   pause: () => void,
  *   onChange: (fn: (q: TierConfig, tier: string) => void) => () => void,
  *   describe: () => string,
  * }}
- * - dpr(w, h) = min(devicePixelRatio, cap, sqrt(budget / (w · h)), governor limit), at least 0.5.
+ * - dpr(w, h) = min(devicePixelRatio, cap, sqrt(budget / (w · h)), governor limit), at least 0.5. devicePixelRatio is
+ *   read live (zoom, another screen), unless opts.env injected a fixed one.
  * - frame(ms) feeds one frame time while frames render continuously; after 2 s with the rolling mean of the last 60
- *   frames above 20 ms it lowers the DPR by 0.25 (floor 1.0) and returns 'dpr'; at the floor it drops one tier and
- *   returns 'tier' (and notifies onChange). It never steps back up. Call pause() whenever rendering stops, so idle
- *   gaps are not counted.
+ *   frames above max(20 ms, 1.25 × cadence) it lowers the DPR by 0.25 (floor 1.0) and returns 'dpr'; at the floor it
+ *   drops one tier and returns 'tier' (and notifies onChange). It never steps back up. Call pause() whenever rendering
+ *   stops, so idle gaps are not counted.
+ * - idle(ms) feeds the interval of a tick that rendered nothing; the cadence (default 1000 / 60 ms) follows those
+ *   intervals, so a display that simply ticks slower than 50 Hz is not read as a slow GPU. Allocation-free.
  */
 export function createQuality(opts = {}) {
   const env = opts.env || readEnv();
@@ -124,6 +143,7 @@ export function createQuality(opts = {}) {
 
   const times = new Float32Array(GOV_WINDOW);
   let count = 0, head = 0, sum = 0, overFor = 0;
+  let cadence = 1000 / 60;   // the display's natural tick interval, learned from ticks that did not render
 
   function setTier(name) {
     if (name === tier) return;
@@ -141,6 +161,7 @@ export function createQuality(opts = {}) {
     get coarse() { return env.coarse; },
     get gpu() { return gpu; },
     get lastDpr() { return lastDpr; },
+    get cadence() { return cadence; },
 
     refine(r) {
       const gl = r && typeof r.getContext === 'function' && !r.getParameter ? r.getContext() : r;
@@ -172,7 +193,7 @@ export function createQuality(opts = {}) {
       times[head] = ms; sum += ms;
       head = (head + 1) % GOV_WINDOW;
       if (count < GOV_WINDOW / 2) return 'none';
-      if (sum / count > GOV_LIMIT_MS) overFor += ms / 1000; else overFor = 0;
+      if (sum / count > Math.max(GOV_LIMIT_MS, cadence * GOV_CADENCE_K)) overFor += ms / 1000; else overFor = 0;
       if (overFor < GOV_HOLD_S) return 'none';
       resetWindow();
       if (lastDpr - DPR_STEP >= DPR_FLOOR - 1e-6) { dprLimit = lastDpr - DPR_STEP; return 'dpr'; }
@@ -180,6 +201,11 @@ export function createQuality(opts = {}) {
       const i = ORDER.indexOf(tier);
       if (i < ORDER.length - 1) { setTier(ORDER[i + 1]); return 'tier'; }
       return 'none';
+    },
+
+    idle(ms) {
+      if (!(ms > CADENCE_MIN_MS && ms < CADENCE_MAX_MS)) return;
+      cadence += (ms - cadence) * (ms > cadence ? CADENCE_UP : CADENCE_DOWN);
     },
 
     pause: resetWindow,

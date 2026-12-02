@@ -18,17 +18,25 @@
 //     'Not sure yet', which the markers draw as a ring). Only this path triggers the Sheet 10 waypoint.
 //   · Anything else (non-2xx, network error): 'That did not go through. Please write to <EMAIL>.'; the form stays
 //     editable.
+//   · No answer within timeoutMs (20 s): the request is aborted and treated as an error, so a stalled POST never
+//     leaves 'Sending…' up with resubmission blocked (review perf-08). The limit is generous because an abort cannot
+//     cancel a post the server already received: a slow success retried too soon would arrive twice.
 // - ?sent=1 in the URL (the native, no-JS post redirects there): the thank-you line shows and the form is read-only;
 //   the parameter is then removed from the address bar. It does not set contact.done (no live submission happened).
+//   The form's action ends in #form-status, so the browser's own fragment scroll lands on the thank-you line; the
+//   status takes focus (tabindex -1, no scroll) and, once the fonts have settled the layout, is scrolled back into
+//   view through scrollTo if it is not visible (an older #contact return, a late layout shift; review int-09).
+//   Without JS, a CSS :target rule prints the same line (components.css).
 // JS sets novalidate on the form, so the browser's bubbles never compete with these messages; without JS the native
 // `required` validation and the native POST still work.
 //
 // Signature (wired by main.js):
 //   import { initContact } from './ui/contact.js';
-//   const contact = initContact({ store, onLayoutChange: scroll.remeasure });
+//   const contact = initContact({ store, scrollTo: scroll.scrollTo, onLayoutChange: scroll.remeasure });
 //   contact.destroy();
 //
-// Options: { store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl = window.fetch, onLayoutChange?, onSuccess? }.
+// Options: { store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl = window.fetch, timeoutMs = 20000, scrollTo?,
+//   onLayoutChange?, onSuccess? }. fetchImpl receives an AbortSignal in its options (`signal`).
 // Store fields written: contact { valid[5], done, symbol } (mutated in place, then store.touch('contact')).
 
 import { FORM_ENDPOINT, EMAIL } from '../config.js';
@@ -42,6 +50,7 @@ const FIELDS = [
 ];
 const FOCUS_VALUES = ['transform', 'crm', 'data', 'custom', 'integrate', 'managed', 'unsure'];
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const SEND_TIMEOUT_MS = 20000;   // abort a POST with no answer after this long (review perf-08)
 
 export const STATUS_SENDING = 'Sending…';
 export const STATUS_SUCCESS = 'Thank you. A consultant will reply within one business day.';
@@ -65,12 +74,16 @@ export function fieldValid(el) {
  *   endpoint?: string,
  *   email?: string,
  *   fetchImpl?: typeof fetch,
+ *   timeoutMs?: number,
+ *   scrollTo?: (target: Element, opts: { immediate: boolean }) => void,
  *   onLayoutChange?: () => void,
  *   onSuccess?: (symbol: number) => void,
  * }} opts
  * @returns {{ readonly sending: boolean, destroy: () => void }}
  */
-export function initContact({ store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl, onLayoutChange, onSuccess } = {}) {
+export function initContact({
+  store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl, timeoutMs = SEND_TIMEOUT_MS, scrollTo, onLayoutChange, onSuccess,
+} = {}) {
   const form = /** @type {HTMLFormElement|null} */ (document.getElementById('survey-form'));
   if (!form) return { get sending() { return false; }, destroy() {} };
   const ac = new AbortController();
@@ -84,6 +97,8 @@ export function initContact({ store, endpoint = FORM_ENDPOINT, email = EMAIL, fe
   const submit = form.querySelector('button[type="submit"], input[type="submit"]');
   const doFetch = fetchImpl || ((...a) => window.fetch(...a));
   let attempted = false, sending = false, sent = false;
+  /** @type {AbortController|null} the in-flight POST's controller (timeout, destroy) */
+  let inflight = null;
 
   form.noValidate = true;
 
@@ -161,15 +176,24 @@ export function initContact({ store, endpoint = FORM_ENDPOINT, email = EMAIL, fe
     setSending(true);
     setStatus(STATUS_SENDING);
     let ok = false;
+    // A POST that never answers is aborted after timeoutMs; the abort lands in the catch as an error, which shows the
+    // error line and re-enables the button through setSending(false) below.
+    const tctl = new AbortController();
+    inflight = tctl;
+    const timer = setTimeout(() => tctl.abort(), timeoutMs);
     try {
       const res = await doFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
+        signal: tctl.signal,
       });
       ok = !!res && res.ok === true;
     } catch (err) {
       ok = false;
+    } finally {
+      clearTimeout(timer);
+      if (inflight === tctl) inflight = null;
     }
     if (ac.signal.aborted) return;
     setSending(false);
@@ -199,13 +223,40 @@ export function initContact({ store, endpoint = FORM_ENDPOINT, email = EMAIL, fe
       lock();
       url.searchParams.delete('sent');
       history.replaceState(history.state, '', url.pathname + (url.search || '') + url.hash);
+      if (status) showReturnStatus(status);
     }
   } catch (e) { /* no URL support: leave the form as it is */ }
+
+  /**
+   * The ?sent=1 return: focus the thank-you line and make sure it is on screen once the page has loaded and the fonts
+   * have laid it out. A fragment the browser scrolled to at load (an older '#contact' return) also takes focus away
+   * from a non-focusable target (Chrome clears it), so focus is applied again in the same pass, a frame after load.
+   */
+  function showReturnStatus(el) {
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    const ensure = () => {
+      if (ac.signal.aborted) return;
+      const r = el.getBoundingClientRect();
+      const top = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (r.top < top - 1 || r.bottom > window.innerHeight) {
+        if (typeof scrollTo === 'function') scrollTo(el, { immediate: true });
+        else el.scrollIntoView({ block: 'start' });
+      }
+      if (document.activeElement === document.body || !document.activeElement) el.focus({ preventScroll: true });
+    };
+    const fonts = document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function'
+      ? document.fonts.ready : Promise.resolve();
+    const loaded = document.readyState === 'complete'
+      ? Promise.resolve() : new Promise((r) => window.addEventListener('load', r, { once: true, signal: ac.signal }));
+    const later = () => requestAnimationFrame(ensure);
+    Promise.all([fonts, loaded]).then(later, later);
+  }
 
   if (!sent) validate();   // fields the browser restored (back / forward cache) count at once
 
   return {
     get sending() { return sending; },
-    destroy() { ac.abort(); },
+    destroy() { ac.abort(); if (inflight) inflight.abort(); },
   };
 }
