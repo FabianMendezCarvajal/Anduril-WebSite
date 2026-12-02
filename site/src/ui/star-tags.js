@@ -169,16 +169,24 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
     if (shown) { tag.hidden = true; shown = false; tx = ty = NaN; }
   }
 
+  // The note is looked up and moved only when the focused star (or the panel's list) changed, not on every frame the
+  // camera moves while an out-of-view star stays focused.
+  let noteEl = null, noteFor = -1, noteHost = null;
   function showNote(on) {
-    const note = document.getElementById('sky-star-note');
+    if (!noteEl || !noteEl.isConnected) { noteEl = document.getElementById('sky-star-note'); noteFor = -1; }
+    const note = noteEl;
     if (!note) return;
     if (on) {
-      // Right under the focused star's button, so it is in sight even in a scrolled list.
-      const btn = document.querySelector(`#sky-stars button[data-star="${focusIdx}"]`);
-      const host = btn ? btn.parentElement : null;
-      if (host && note.parentElement !== host) host.appendChild(note);
+      // Right under the focused star's button, so it is in sight even in a scrolled list. The list may have been
+      // rebuilt (sky-controls parks the note again): re-find the host when it is no longer the note's parent.
+      if (noteFor !== focusIdx || !noteHost || !noteHost.isConnected || note.parentElement !== noteHost) {
+        noteFor = focusIdx;
+        const btn = document.querySelector(`#sky-stars button[data-star="${focusIdx}"]`);
+        noteHost = btn ? btn.parentElement : null;
+        if (noteHost && note.parentElement !== noteHost) noteHost.appendChild(note);
+      }
       if (note.textContent !== text) note.textContent = text;
-      note.hidden = false;
+      if (note.hidden) note.hidden = false;
       noteShown = true;
     } else if (noteShown) { note.hidden = true; noteShown = false; }
   }

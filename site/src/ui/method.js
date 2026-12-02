@@ -9,8 +9,9 @@
 //
 // Bearing ledger: a.bearing-link[data-bearing="0..4"] point at #leg-<route>-<n> of the selected route (rewritten on
 // every tab change). With a scrollTo callback (Lenis) a click scrolls there smoothly; without one the native anchor
-// works. Hovering a leg card, or keyboard focus on its bearing link, sets store.legFocus (-1..4): the director
-// highlights that waypoint (the active ring) without touching the scroll-driven signing.
+// works. Hovering a leg card, focus inside it, or keyboard focus on its bearing link sets store.legFocus (-1..4; a
+// store field this module adds, -1 at init): the director highlights that waypoint (the active ring) without touching
+// the scroll-driven signing.
 //
 // "Start this route" ([data-start-route="<id>"]) presets the 09 select #f-focus (and fires its change event, so
 // ui/contact.js inks the focus leg), then follows its #contact href (through scrollTo when given).
@@ -165,6 +166,12 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
     const k = +leg.dataset.leg || 0;
     leg.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') setLegFocus(k); }, on);
     leg.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') clearLegFocus(k); }, on);
+    // Focus inside a card (a #leg-<id>-<n> target given tabindex, or any focusable content) counts as hovering it.
+    leg.addEventListener('focusin', () => setLegFocus(k), on);
+    leg.addEventListener('focusout', (e) => {
+      if (e.relatedTarget instanceof Node && leg.contains(e.relatedTarget)) return;
+      clearLegFocus(k);
+    }, on);
   }));
 
   // --- Start this route ---------------------------------------------------------------------------------------------------
