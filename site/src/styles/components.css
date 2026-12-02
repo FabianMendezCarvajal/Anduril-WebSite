@@ -1589,6 +1589,9 @@
   transform: rotate(-45deg);
 }
 .world-label.is-gilt { color: var(--gilt-text); border-left-color: var(--gilt-text); }
+/* Near the right edge a label hangs to the left of its anchor (world/labels.js adds .is-flip): the rule follows it. */
+.world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
+.world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
 
 /* ==========================================================================
    Medium and narrow adjustments for components

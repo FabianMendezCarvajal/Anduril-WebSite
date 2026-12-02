@@ -289,10 +289,12 @@ void main(){
     gOver(acc, inkLine, seam * 0.3 * uShear * fade);
   }
 
-  // 3. Survey hills (07): a contour every 10 score points where H > 5, the index at 50; the nearest hill owns a
+  // 3. Survey hills (07): a contour every 10 score points where H > 5, the index at 50. H is the highest of the five
+  //    gaussians rather than their sum, so the outer 10 and 20 rings of neighbouring hills never merge and every hill
+  //    keeps exactly floor(score / 10) countable rings (4, 3, 6, 5, 2 for the example). The dominant hill owns a
   //    fragment, so a focused hill inks in full and the others drop to 45 %.
   if (uHillMix > 0.001) {
-    float H = 0.0, best = 1e9, owner = 0.0;
+    float H = 0.0, owner = 0.0;
     vec2 gH = vec2(0.0);
     for (int k = 0; k < 5; k++) {
       vec4 hk = uHills[k];
@@ -300,9 +302,7 @@ void main(){
       float dd = dot(d, d);
       float s2 = hk.w * hk.w;
       float e = hk.z * exp(-dd / (2.0 * s2));
-      H += e;
-      gH -= e * d / s2;
-      if (dd < best) { best = dd; owner = float(k); }
+      if (e > H) { H = e; gH = -e * d / s2; owner = float(k); }
     }
     H *= uHillMix; gH *= uHillMix;
     float c = H / G_HILL_STEP;

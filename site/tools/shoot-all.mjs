@@ -152,6 +152,9 @@ async function main() {
     if (TARGET === 'page') {
       await page.goto(pageUrl(), { waitUntil: 'load' });
       await page.waitForFunction(() => window.__ready === true, null, { timeout: WAIT * 4 }).catch(() => {});
+      // The page lays a 3-4 % paper grain (base.css body::after) over everything; the palette checks measure the
+      // colours under it, so the grain is hidden for these shots.
+      if (CHECKS) await page.addStyleTag({ content: 'body::after { display: none !important; }' });
       await page.waitForTimeout(WAIT);
     }
 

@@ -22,7 +22,14 @@ const errors = [];
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`[${m.type()}] ${m.text()}`); });
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
 const theme = opt('theme', null);
-if (theme) await page.addInitScript((t) => { try { localStorage.setItem('anduril-theme', t); } catch (e) {} document.documentElement.dataset.theme = t === 'night' ? 'dark' : 'light'; }, theme);
+// The init script runs before <html> exists: store the choice (the head script reads it) and set data-theme once the
+// root element appears.
+if (theme) await page.addInitScript((t) => {
+  try { localStorage.setItem('anduril-theme', t); } catch (e) {}
+  const apply = () => { if (document.documentElement) document.documentElement.dataset.theme = t === 'night' ? 'dark' : 'light'; };
+  if (document.documentElement) apply();
+  else new MutationObserver((_, mo) => { if (document.documentElement) { apply(); mo.disconnect(); } }).observe(document, { childList: true });
+}, theme);
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForTimeout(+opt('wait', 2500));
 const sc = opt('scroll', null), sy = opt('scrollY', null);

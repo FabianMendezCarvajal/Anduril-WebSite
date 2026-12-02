@@ -1,11 +1,292 @@
-// Anduril · The Westward Sky: entry module.
+// Anduril · The Westward Sky: the entry module (spec 5.3, 7.8).
 //
-// STUB. The integration phase replaces this file with the real boot sequence
-// (spec 5.3 and 7.8): UI modules, scroll and camera rig, the director, the
-// lazy import of the 3D world after `load` + requestIdleCallback, and the
-// gsap ticker loop.
+// Boot order (spec 5.3):
+//   1. The inline head script has already set the theme, the plain-map flag, `js`, and `no-webgl` from a WebGL2 probe.
+//   2. CSS and fonts load; the H1 is the LCP.
+//   3. This module initialises the UI: store, observer, scroll mapping, camera rig, director, every ui/* module.
+//      The page is complete and interactive from here on, with or without the 3D world; the header readout ticks
+//      from the camera rig, which is pure maths.
+//   4. After `load` plus requestIdleCallback (timeout 1,200 ms) it imports world/index.js (three and the star data)
+//      and creates the world, unless WebGL is unavailable or the visitor turned on the Plain map.
+//   5. createWorld compiles every shader before its first frame; the first rendered frame adds html.world-ready, so
+//      the canvas fades in over 400 ms above the CSS poster, and the first-load intro (once per session) starts.
+// The loop (spec 7.8) runs on the gsap ticker: scroll → director → header → method legs → world → star tags → rose.
+// It does nothing while the page is hidden, and the world renders only frames whose state changed.
 //
-// Until then it deliberately does nothing, so index.html renders as its
-// finished HTML/CSS page (the same page the no-WebGL and Plain map fallbacks
-// show, minus the 2D figures that ui/fallback-sky.js and ui/survey.js draw).
-export {};
+// URL parameters (all optional; for reproducible shots and sharing a sky): ?time=<ISO>&lat=<deg>&lon=<deg>[&place=…]
+// freeze the observer; ?quality=high|medium|low forces a tier; ?swgl allows software WebGL; ?plain turns the 3D off
+// (head script); ?debug exposes window.__anduril outside the dev server.
+
+import { gsap } from 'gsap';
+import 'lenis/dist/lenis.css';
+import { STUDIO, STORAGE } from './config.js';
+import { createStore } from './core/state.js';
+import { createObserver } from './astro/observer.js';
+import { createQuality } from './core/quality.js';
+import { createRig, layoutMode } from './core/camera-rig.js';
+import { createScroll } from './core/scroll.js';
+import { createDirector } from './core/director.js';
+import { initTheme } from './ui/theme.js';
+import { initHeader } from './ui/header.js';
+import { initSkyControls, computeNamedStars } from './ui/sky-controls.js';
+import { initStarTags } from './ui/star-tags.js';
+import { initMarquee } from './ui/marquee.js';
+import { initSymptoms } from './ui/symptoms.js';
+import { initRoutes } from './ui/routes.js';
+import { initMethod } from './ui/method.js';
+import { initSurvey } from './ui/survey.js';
+import { initRoseDrag } from './ui/rose-drag.js';
+import { initContact } from './ui/contact.js';
+import { initPlainMap } from './ui/plain-map.js';
+import { initFallbackSky } from './ui/fallback-sky.js';
+
+const html = document.documentElement;
+const params = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+
+const reducedMq = matchMedia('(prefers-reduced-motion: reduce)');
+const contrastMq = matchMedia('(prefers-contrast: more)');
+
+/** sessionStorage / localStorage access never throws (private windows, blocked storage). */
+function readSession(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+function writeSession(key, value) { try { sessionStorage.setItem(key, value); } catch (e) { /* blocked */ } }
+
+// --- 1. State: store, observer, quality ------------------------------------------------------------------------------
+const store = createStore({
+  theme: html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+  night: html.getAttribute('data-theme') === 'dark' ? 1 : 0,
+  reducedMotion: reducedMq.matches,
+  contrastMore: contrastMq.matches,
+  layout: layoutMode(innerWidth, innerHeight),
+  plainMap: html.classList.contains('plain-map'),
+});
+
+const lat = parseFloat(params.get('lat')), lon = parseFloat(params.get('lon'));
+const observer = createObserver({
+  studio: STUDIO,
+  place: Number.isFinite(lat) && Number.isFinite(lon)
+    ? { latDeg: lat, lonDeg: lon, place: params.get('place') || '', source: 'manual' }
+    : undefined,
+  date: params.get('time') || null,
+  timeZone: params.get('tz') || undefined,
+});
+
+const quality = createQuality();
+
+// --- 2. Scroll, camera rig, director ------------------------------------------------------------------------------
+/** The 3D world once it exists (section 6), else null. */
+let world = null;
+
+const canvas = $('world');
+const labelsEl = $('world-labels');
+const windowEl = $('rose-window');
+
+const rig = createRig({ side: observer.get().s, mode: store.get().layout, reducedMotion: store.get().reducedMotion });
+
+/** Refit the ground stations to the copy columns (spec 2.13) whenever the layout was re-measured. */
+function refit(S) {
+  rig.setMode(S.layout);
+  rig.fit({ w: S.vw, h: S.vh }, S.copyRights);
+}
+// createScroll measures at once and calls onRemeasure, which fits the rig before the first frame.
+const scroll = createScroll({ store, canvas, onRemeasure: (S) => { refit(S); if (world) world.invalidate(); } });
+
+const director = createDirector({ store, rig });
+
+reducedMq.addEventListener('change', (e) => {
+  store.set({ reducedMotion: e.matches });
+  rig.setReducedMotion(e.matches);
+});
+contrastMq.addEventListener('change', (e) => store.set({ contrastMore: e.matches }));
+observer.onChange((sky) => {
+  if (sky.s !== rig.side) {
+    rig.setSide(sky.s);
+    refit(scroll.sample());
+  }
+});
+
+// --- 3. The UI ------------------------------------------------------------------------------------------------------
+
+// Named stars for the panel's "Bright stars above you now" without the world (the catalogue is imported lazily; the
+// world chunk shares it). With the world, its projection is used instead.
+const named = { cat: null, names: null, buf: [] };
+const catalogStars = () => (named.cat ? computeNamedStars(observer.get(), named.cat, named.names, named.buf) : null);
+
+const scrollTo = (target, opts) => scroll.scrollTo(target, opts);
+const remeasure = () => scroll.remeasure();
+
+const theme = initTheme({ store });
+const header = initHeader({ store, observer, onMenu: (open) => scroll.lock(open), timeZone: params.get('tz') || undefined });
+const sky = initSkyControls({ store, observer, getVisibleStars: catalogStars, studio: STUDIO });
+const tags = initStarTags({ store, observer, projectNamedStars: null });
+const marquee = initMarquee({ store });
+const symptoms = initSymptoms({ store });
+const routes = initRoutes({ store, scrollTo, onLayoutChange: remeasure });
+const method = initMethod({ store, scrollTo, onLayoutChange: remeasure });
+const survey = initSurvey({ store, scrollTo, onLayoutChange: remeasure });
+const rose = initRoseDrag({ store, projectRose: null });
+const contact = initContact({ store, onLayoutChange: remeasure });
+const fallbackSky = initFallbackSky({ store, observer });
+const plain = initPlainMap({ store, onDisable: disposeWorld, onEnable: () => scheduleWorld(true) });
+
+// --- 4. The first-load intro (spec 3.3) ---------------------------------------------------------------------------
+const introWanted = !store.get().reducedMotion
+  && readSession(STORAGE.intro) !== '1'
+  && window.scrollY < innerHeight * 0.25
+  && (!location.hash || location.hash === '#top');
+director.planIntro(introWanted);
+const INTRO_SKIP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+function skipIntro() {
+  director.skipIntro();
+  for (const type of INTRO_SKIP_EVENTS) window.removeEventListener(type, skipIntro, true);
+}
+if (introWanted) for (const type of INTRO_SKIP_EVENTS) window.addEventListener(type, skipIntro, { capture: true, passive: true });
+
+// --- 5. The loop (spec 7.8) -------------------------------------------------------------------------------------------
+let worldPendingReady = false;
+let resolved = false;
+let turning = false;
+
+/** Footer handoff (spec 3.14): the SVG mark takes over once the canvas rose sits in #rose-window within 1 px. */
+function updateHandoff(f, S) {
+  let want = false;
+  if (world && f.footer > 0.98 && S.window) {
+    const r = world.projectRose();
+    const cx = (S.window.x0 + S.window.x1) * 0.5, cy = (S.window.y0 + S.window.y1) * 0.5;
+    want = Math.abs(r.x - cx) <= 1 && Math.abs(r.y - cy) <= 1;
+  }
+  if (want !== resolved) {
+    resolved = want;
+    if (windowEl) windowEl.classList.toggle('is-resolved', want);
+  }
+}
+
+function onWorldReady() {
+  html.classList.add('world-ready');
+  window.__ready = true;
+  // The intro plays once per session, from the hero only, after the 400 ms canvas fade-in.
+  if (director.f.intro < 1) {
+    if (scroll.sample().index === 0 && !store.get().reducedMotion) {
+      writeSession(STORAGE.intro, '1');
+      director.startIntro(0.4);
+    } else {
+      skipIntro();
+    }
+  }
+}
+
+gsap.ticker.lagSmoothing(0);
+gsap.ticker.add((time, deltaMs) => {
+  if (document.hidden) return;
+  const dt = Math.min(Math.max(deltaMs, 0) / 1000, 0.1);
+  scroll.raf(time * 1000);
+  const S = scroll.sample();
+  const f = director.frame(time, dt, S);
+  header.frame(f);
+  method.frame(f);
+  if (world) {
+    const rendered = world.frame(f);
+    if (rendered && worldPendingReady) { worldPendingReady = false; onWorldReady(); }
+    updateHandoff(f, S);
+    if (f.turning !== turning) { turning = f.turning; canvas.classList.toggle('is-turning', turning); }
+  }
+  tags.frame(f);
+  rose.frame(f);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { gsap.ticker.sleep(); quality.pause(); }
+  else { gsap.ticker.wake(); if (world) world.invalidate(); }
+});
+
+// --- 6. The world (lazy, spec 5.3) -------------------------------------------------------------------------------------
+let booting = false;
+
+function setProjectors(w) {
+  tags.setProjector(w ? w.projectNamedStars : null);
+  rose.setProjector(w ? w.projectRose : null);
+  sky.setStarSource(w ? w.projectNamedStars : catalogStars);
+}
+
+function disposeWorld() {
+  if (!world) return;
+  setProjectors(null);
+  world.dispose();
+  world = null;
+  worldPendingReady = false;
+  html.classList.remove('world-ready');
+  if (resolved) { resolved = false; if (windowEl) windowEl.classList.remove('is-resolved'); }
+  if (turning) { turning = false; canvas.classList.remove('is-turning'); }
+}
+
+const blocked = () => html.classList.contains('no-webgl') || html.classList.contains('plain-map') || !canvas;
+
+async function bootWorld() {
+  if (world || booting || blocked()) return;
+  booting = true;
+  try {
+    const { createWorld } = await import('./world/index.js');
+    if (blocked()) return;
+    const w = await createWorld({
+      canvas,
+      labelsEl,
+      store,
+      observer,
+      quality,
+      allowSoftware: params.has('swgl'),
+      onLost: () => { setProjectors(null); },
+      onRestored: () => { if (world) setProjectors(world); },
+      onFatal: () => { disposeWorld(); window.__ready = true; },
+    });
+    if (blocked()) { w.dispose(); return; }
+    world = w;
+    setProjectors(world);
+    worldPendingReady = true;
+  } catch (e) {
+    // No usable WebGL2 (software rendering refused, or context creation failed): the complete 2D fallback.
+    console.info('[anduril] 3D sky unavailable; showing the plain map.', e && e.message ? e.message : e);
+    html.classList.add('no-webgl');
+    window.__ready = true;
+  } finally {
+    booting = false;
+  }
+}
+
+/** Load the star catalogue for the panel list (shared with the world chunk), then refresh the list. */
+function loadCatalogue() {
+  Promise.all([import('./astro/catalog.js'), import('./data/star-names.js')]).then(([c, n]) => {
+    named.cat = c.catalog();
+    named.names = n.matchStarNames(named.cat);
+    if (!world) sky.refresh();
+  }).catch(() => { /* the list stays empty; nothing essential depends on it */ });
+}
+
+/** After `load` + idle (or at once, for the Plain map switch turning the 3D back on). */
+function scheduleWorld(now = false) {
+  if (blocked()) { window.__ready = true; return; }
+  if (now) { bootWorld(); return; }
+  const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 200));
+  idle(() => bootWorld());
+}
+
+function afterLoad() {
+  const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 200));
+  idle(loadCatalogue);
+  scheduleWorld();
+}
+if (document.readyState === 'complete') afterLoad();
+else window.addEventListener('load', afterLoad, { once: true });
+
+window.addEventListener('resize', () => {
+  rig.setMode(layoutMode(innerWidth, innerHeight));
+  if (world) world.resize();
+}, { passive: true });
+
+// --- dev / QA hooks ---------------------------------------------------------------------------------------------------
+if (import.meta.env.DEV || params.has('debug')) {
+  window.__anduril = {
+    store, observer, quality, rig, scroll, director, theme, header, sky, tags, marquee, symptoms, routes, method,
+    survey, rose, contact, fallbackSky, plain,
+    get world() { return world; },
+    get f() { return director.f; },
+  };
+}

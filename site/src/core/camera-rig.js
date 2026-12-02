@@ -131,9 +131,15 @@ function circlePoints(r, n, y, out) {
 /** Flat [x,y,z,…] arrays of the projected subjects of the ground stations (spec 2.13), keyed by station index. */
 function fitSubjects(s) {
   const subj = {};
-  // 04 and 08: the bezel circle r = 5.4, 16 samples.
-  subj[4] = circlePoints(5.4, 16, LAYOUT.INSTRUMENT_Y, []);
-  subj[8] = subj[4];
+  // 04 and 08: the bezel circle r = 5.4, 16 samples. 04 also keeps the anchors of its five waypoint labels (r = 6.3 at
+  // az 90 + s · 45 · k) on the canvas: at f = 1 the W label's anchor lies past the right edge, and a label whose anchor
+  // is off the canvas is not shown (world/labels.js).
+  subj[8] = circlePoints(5.4, 16, LAYOUT.INSTRUMENT_Y, []);
+  subj[4] = subj[8].slice();
+  for (let k = 0; k < 5; k++) {
+    const a = (90 + s * 45 * k) * D2R;
+    subj[4].push(Math.sin(a) * LAYOUT.WAYPOINT_LABEL_R, LAYOUT.INSTRUMENT_Y, -Math.cos(a) * LAYOUT.WAYPOINT_LABEL_R);
+  }
   // 07: the five hills' outer rings (contour 10 of a hill of the maximum score 100, so try mode never breaks the fit).
   const H = LAYOUT.HILLS, ring = H.sigma * Math.sqrt(2 * Math.log(100 / H.interval));
   const hills = [];
@@ -161,7 +167,7 @@ function fitSubjects(s) {
  *   setMode: (mode: 'wide'|'medium'|'narrow') => void,
  *   setSide: (s: number) => void,
  *   setReducedMotion: (on: boolean) => void,
- *   fit: (view: {w:number,h:number}, copyRight: number, projectFn?: typeof project) => number[],
+ *   fit: (view: {w:number,h:number}, copyRight: number|ArrayLike<number>, projectFn?: typeof project) => number[],
  *   sample: (index: number, w: number, sample?: {vw?:number, vh?:number, window?: object|null}) => object,
  *   damp: (params: object, dt: number) => object,
  *   snap: (params?: object) => object,
@@ -176,6 +182,7 @@ function fitSubjects(s) {
  * - fit(view, copyRight, projectFn?) solves, for ground stations 04, 07, 08, 09 in wide and medium layouts, the factor
  *   f ∈ [1, 2] (bisection, 8 steps) on dist and height so the subject clears copyRight + 32 px and stays 24 px inside
  *   the right edge. Call on resize and after setMode / setSide. Returns the per-station factors (reused array).
+ *   copyRight may be one number or a per-station array (index → that section's copy column right edge, CSS px).
  *   projectFn(params, view, x, y, z, out) → out {x, y, visible} in CSS px; defaults to project().
  * - sample(index, w, scrollSample?) blends station index → index + 1 by w (linear in every parameter; az unwrapped).
  *   For the footer (index >= 9) it solves sx, sy, height from scrollSample.window (#rose-window rect) and
@@ -276,10 +283,13 @@ export function createRig(opts = {}) {
     fit(view, copyRight, projectFn) {
       const proj = projectFn || project;
       if (mode === 'narrow') { factors.fill(1); return factors; }
-      const left = copyRight + SCREEN.FIT_COPY_GAP, right = view.w - SCREEN.FIT_EDGE_GAP;
+      const right = view.w - SCREEN.FIT_EDGE_GAP;
+      // copyRight: one edge for every station, or a per-station array (each section's own [data-copy] column).
+      const perStation = copyRight && typeof copyRight === 'object';
       for (let i = 0; i < n; i++) {
         factors[i] = 1;
         if (!STATIONS[i].ground || !subjects[i]) continue;
+        const left = (perStation ? (+copyRight[i] || 0) : +copyRight || 0) + SCREEN.FIT_COPY_GAP;
         if (fitsAt(i, 1, view, left, right, proj)) continue;
         if (!fitsAt(i, 2, view, left, right, proj)) { factors[i] = 2; continue; }
         let lo = 1, hi = 2;

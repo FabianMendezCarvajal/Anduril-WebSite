@@ -15,8 +15,8 @@
 // Colours are the brand palette blended by store.night (tweened by ui/theme.js over the same 1.2 s as the CSS tokens),
 // so the chart turns with the page. It redraws on observer changes (time, place, the 30 s tick), theme, star focus and
 // resize, coalesced into one requestAnimationFrame. It draws only while html has .no-webgl, .plain-map or .world-lost
-// (watched with a MutationObserver) and loads the star catalogue lazily the first time it is needed, so the 3D path
-// never pays for it.
+// (watched with a MutationObserver), frees its bitmap otherwise, and loads the star catalogue lazily the first time it is
+// needed, so the 3D path never pays for it.
 //
 // Signature (wired by main.js):
 //   import { initFallbackSky } from './ui/fallback-sky.js';
@@ -337,10 +337,15 @@ export function initFallbackSky({
       measure();
       ensureCatalog();
       schedule();
-    } else if (raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
+    } else {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      release();
     }
+  }
+
+  /** Free the bitmap while the chart is hidden (the 3D world is back); draw() sizes it again when needed. */
+  function release() {
+    if (canvas.width || canvas.height) { canvas.width = 0; canvas.height = 0; }
   }
 
   function measure() {
@@ -369,6 +374,7 @@ export function initFallbackSky({
   }) : null;
 
   setActive(isActive());
+  if (!active) release();   // the 3D path never needs the markup's 480 × 480 bitmap
 
   return {
     redraw() { if (active) { measure(); schedule(); } },
@@ -376,6 +382,8 @@ export function initFallbackSky({
     destroy() {
       destroyed = true;
       if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      release();
       mo.disconnect();
       if (ro) ro.disconnect();
       offObserver();
