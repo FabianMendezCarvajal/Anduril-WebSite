@@ -25,6 +25,9 @@
 // overlaps one placed before it moves up, so its foot sits 2 px above the other label's head (below it instead when
 // that would leave the viewport); its rule still hangs from the label's left edge. This happens where the bezel is
 // small, e.g. 04's waypoint labels on a landscape phone.
+// Calm rects (final regression pass): a spec with calmHide: true is hidden while its estimated box overlaps one of the
+// FrameState's calm rects (f.calm, viewport CSS px). The cardinal E uses it: on medium widths under about 860 px it
+// otherwise lands on the end of the hero's sky note, and on landscape phones between the hero's buttons.
 
 /** Most labels shown at once (spec 5.3). */
 export const MAX_VISIBLE = 10;
@@ -191,6 +194,18 @@ export function createLabels(ctx, el) {
     }
   }
 
+  /** Does candidate k's estimated box overlap one of the frame's calm rects (viewport CSS px)? */
+  function underCalm(f, k) {
+    const rects = f && f.calm;
+    if (!rects) return false;
+    const l = boxL[k], t = boxT[k], r = l + boxW[k], b = t + boxH[k];
+    for (let i = 0; i < rects.length; i++) {
+      const q = rects[i];
+      if (q && q.x1 > q.x0 && l < q.x1 && q.x0 < r && t < q.y1 && q.y0 < b) return true;
+    }
+    return false;
+  }
+
   /** Write placed candidate k into its slot, touching the DOM only where something changed. */
   function write(slot, spec, k) {
     slot.used = frameNo;
@@ -251,6 +266,8 @@ export function createLabels(ctx, el) {
     for (let c = 0; c < n; c++) {
       if (candSlot[c] < 0) continue;
       place(c);
+      // A calmHide label under a calm rect gives its element back (hidden below) and is skipped by later unstacks.
+      if (candSpec[c].calmHide && underCalm(f, c)) { slots[candSlot[c]].used = 0; candSlot[c] = -1; continue; }
       unstack(c);
       write(slots[candSlot[c]], candSpec[c], c);
       shown++;

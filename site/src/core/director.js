@@ -118,8 +118,9 @@ export function createDirector({ store, rig }) {
   const labelHill = { id: 'hill', text: '', world: [0, 0, 0], align: [0.5, 1], visible: false };
   const labelSheet10 = { id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false };
   // The cardinal letter over the horizon mark the view faces: E in the hero, W at 09, where the long gilt point and its
-  // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal).
-  const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, visible: false };
+  // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal). It
+  // gives way under a calm rect (labels.js calmHide): the hero's sky note at medium widths, the buttons on landscape phones.
+  const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, calmHide: true, visible: false };
   f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10, labelCardinal];
   let labelSide = 0;
   const serviceText = new Array(6).fill('');
