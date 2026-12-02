@@ -45,13 +45,16 @@ export function formatBearing(az) {
 }
 
 /**
- * Layout mode from the viewport size (spec 5.1): wide >= 1200; medium 768..1199 with aspect >= 1; otherwise narrow.
+ * Layout mode from the viewport size (spec 5.1): wide >= 1200; medium 768..1199 with aspect >= 1 and height >= 500;
+ * otherwise narrow. A landscape phone (768..1199 wide, under 500 tall) is narrow (review resp-02): the medium layout
+ * put its hero CTAs below the fold. The CSS media queries (styles/layout.css) match this exactly.
  * @param {number} w CSS px
  * @param {number} h CSS px
  * @returns {'wide'|'medium'|'narrow'}
  */
 export function layoutMode(w, h) {
   if (w >= 1200) return 'wide';
+  if (h < 500) return 'narrow';
   if (w >= 768 && w >= h) return 'medium';
   return 'narrow';
 }
@@ -178,6 +181,12 @@ const NARROW_09_KEY = '09';
 /** Narrow 09's sy for a canvas `h` CSS px tall: 0.41 at 640, 0.40 at 664, 0.335 at 1024 (0.42 until fit() runs). */
 const narrow09Sy = (h) => (h > 0 ? Math.min(0.42, Math.max(0.32, 0.21 + NARROW_09_PLATE_TOP / h)) : 0.42);
 
+// Narrow 01 (review art-08): the hero has no plate. Its copy fills the top of a phone, so the look point drops to 0.58
+// and the horizon to 0.58 + tan 14.5° / (2 tan 29°) = 0.813 of the canvas height: a band of open sky shows between the
+// buttons and the note, which styles/layout.css (--hero-horizon) places just above that horizon.
+const NARROW_HERO_SY = 0.58;
+const NARROW_HERO_KEY = '01';
+
 /**
  * Create the camera rig.
  * @param {{ mode?: 'wide'|'medium'|'narrow', side?: number, reducedMotion?: boolean }} [opts]
@@ -195,9 +204,10 @@ const narrow09Sy = (h) => (h > 0 ? Math.min(0.42, Math.max(0.32, 0.21 + NARROW_0
  * }}
  *
  * - setMode / setSide recompute the live station table (live az = 90 + s · (azN - 90); F = az09 + 90). Medium: fov + 4
- *   and sx pulled 25 % toward the centre (except 07 and 09, which keep their wide sx). Narrow: sx 0.5, sy 0.45, fov 58
- *   (sky) / 54 (ground), ground dist and height × 1.3, except 09: × 1.9, with sy from the canvas height given to fit()
- *   (review resp-13). setSide also makes the next damp() snap (re-charting to the other hemisphere is not a flight).
+ *   and sx pulled 25 % toward the centre (except 07 and 09, which keep their wide sx). Narrow: sx 0.5, sy 0.45 (01:
+ *   0.58, review art-08), fov 58 (sky) / 54 (ground), ground dist and height × 1.3, except 09: × 1.9, with sy from the
+ *   canvas height given to fit() (review resp-13). setSide also makes the next damp() snap (re-charting to the other
+ *   hemisphere is not a flight).
  * - fit(view, copyRight, projectFn?) solves, for ground stations 04, 07, 08, 09 in wide and medium layouts, the factor
  *   f ∈ [1, 2] (bisection, 8 steps) on dist and height so the subject clears copyRight + 32 px and stays 24 px inside
  *   the right edge. Call on resize and after setMode / setSide. Returns the per-station factors (reused array).
@@ -244,7 +254,7 @@ export function createRig(opts = {}) {
         // 09 rose ran behind the contact panel, with the auto-fit already at its 2.0 cap (review resp-06).
         if (!MEDIUM_KEEP_SX.has(st.key)) p.sx = 0.5 + 0.75 * (st.sx - 0.5);
       } else if (mode === 'narrow') {
-        p.sx = 0.5; p.sy = 0.45;
+        p.sx = 0.5; p.sy = st.key === NARROW_HERO_KEY ? NARROW_HERO_SY : 0.45;
         p.fov = st.ground ? 54 : 58;
         if (st.key === NARROW_09_KEY) {
           p.dist = st.dist * NARROW_09_SCALE; p.height = st.height * NARROW_09_SCALE; p.sy = narrow09Sy(viewH);

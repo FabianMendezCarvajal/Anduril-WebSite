@@ -66,6 +66,9 @@
       var hash = w.location.hash;
       if (!plain && ok && !calm && !seen && (!hash || hash === '#top')) cl.add('intro-planned');
     } catch (e) {}
+
+    // The hero's drag hint shows until the visitor first turns the sky in this session (ui/sky-controls.js).
+    try { if (w.sessionStorage.getItem('anduril-sky-hint') === '1') cl.add('sky-hint-used'); } catch (e) {}
   })(document, window);
 </script>
 
@@ -216,7 +219,9 @@
         </div>
       </figure>
 
-      <p class="sky-note">The sky above the survey, <em>right now</em> · Transformation, <em>mapped.</em></p>
+      <!-- The drag cue for "Turn the sky" (review art-11): hidden once the sky has been turned in this session. -->
+      <p class="sky-hint" aria-hidden="true">Drag the sky · turn the hours</p>
+      <p class="sky-note" data-calm>The sky above the survey, <em>right now</em> · Transformation, <em>mapped.</em></p>
 
       <details id="sky-panel" class="sky-panel">
         <summary class="sky-summary">

@@ -21,7 +21,7 @@
 //   distance: each distance is divided by the screen gradient of its own field. Ticks fade out where they would crowd
 //   under 2.5 px apart (grazing views). Alpha × uBezelAlpha × (1 - min(1.15 · calm, 1)) × (1 - uFooter) × uInkGain:
 //   8 % of its ink at the nominal calm peak (0.8), none under prefers-contrast: more (spec 6.6: lines in calm rects at
-//   ≤ 20 %), and 50 % everywhere under prefers-contrast: more (uInkGain, spec 6.7).
+//   ≤ 8 %), and 50 % everywhere under prefers-contrast: more (uInkGain, spec 6.7).
 // - Waypoints (04). Five at az = 90 + s · 45 · k (k = 0..4: Survey, Chart, Forge, Launch, Keep), r = 4.72, ring
 //   radius 0.15 at 1.25 px; active: radius 0.19 at 1.75 px (eased over about 150 ms, instant under reduced motion);
 //   signed: a filled ink disc inside the ring (the HTML's signed waypoint, components.css .leg.is-signed).
@@ -194,7 +194,7 @@ void main(){
   vec4 acc = vec4(0.0);
 
   // --- bezel: hairlines and ticks --------------------------------------------------------------------------------
-  // Calm: lines in a calm rect stay at or under 20 % (spec 6.6): 8 % at the nominal calm peak 0.8, 0 under
+  // Calm: lines in a calm rect stay at or under 8 % (spec 6.6): 8 % at the nominal calm peak 0.8, 0 under
   // prefers-contrast: more (0.95), so the arc never strikes through the 03 route list or the 01b name note.
   // uInkGain: the bezel is decorative ink, 50 % under prefers-contrast: more (spec 6.7); the rose, waypoints and route
   // keep full strength.

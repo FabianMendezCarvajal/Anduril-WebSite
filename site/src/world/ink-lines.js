@@ -10,8 +10,9 @@
 // field of view).
 //
 // The fragment shader anti-aliases across the ribbon analytically (1 CSS px stays 1 CSS px at any DPR and distance),
-// colours it by the local night amount (day ink → night ink), fades it by altitude, calm and the footer, and reveals it
-// during the intro in drawing order (aOrder), cutting the segment being drawn at the reveal point.
+// colours it by the local night amount (day ink → night ink), fades it by altitude, calm (× (1 - min(1.15 · calm, 1)):
+// 8 % inside a calm rect, 0 under prefers-contrast: more) and the footer, and reveals it during the intro in drawing
+// order (aOrder), cutting the segment being drawn at the reveal point.
 //
 // Misregistration (spec 2.8): the instance buffer holds every segment twice (aPlate 0 / 1). instanceCount is the
 // segment count normally and twice it while out of register; plate 1 is offset by uMisregPx and drawn in sage.
@@ -112,7 +113,8 @@ void main(){
   vec3 col = mix(uDayInk, uNightInk, n);
   float a = mix(uDayAlpha, uNightAlpha, n);
   if (vPlate > 0.5) { col = uPlateInk; a *= uPlateAlpha * smoothstep(0.0, 0.15, uMisreg); }
-  a *= cov * smoothstep(radians(-0.5), radians(2.0), alt) * (1.0 - calmMask()) * (1.0 - uFooter) * uInkGain;
+  // Calm: 8 % at the nominal calm peak (0.8), 0 under prefers-contrast: more (0.95), as the sky's rings (review art-03).
+  a *= cov * smoothstep(radians(-0.5), radians(2.0), alt) * (1.0 - min(calmMask() * 1.15, 1.0)) * (1.0 - uFooter) * uInkGain;
   if (a < 0.002) discard;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>

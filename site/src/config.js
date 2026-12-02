@@ -19,10 +19,13 @@ export const EMAIL = 'hello@your-domain.com';
  * - plainMap: localStorage, '1' when the visitor turned the 3D sky off
  * - intro:    sessionStorage, '1' once the first-load intro has played in this session
  * - glLosses: sessionStorage, number of WebGL context losses in this session (2 → permanent fallback)
+ * - skyHint:  sessionStorage, '1' once the visitor has turned the sky (drag, slider, ±1 h, Now): the hero's drag hint
+ *             stays hidden for the rest of the session (the head script in index.html reads it before first paint)
  */
 export const STORAGE = Object.freeze({
   theme: 'anduril-theme',
   plainMap: 'anduril-plain-map',
   intro: 'anduril-intro',
   glLosses: 'anduril-gl-losses',
+  skyHint: 'anduril-sky-hint',
 });

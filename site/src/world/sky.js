@@ -1,12 +1,14 @@
 // The sky backdrop (spec 2.6): one fullscreen triangle drawn first (renderOrder -100, opaque), composing in order
 //   1. the paper: ivory at the zenith to vellum over the lowest 12 deg by day, pine-deep to pine-surface by night,
 //      with dusk falling from the zenith down (nightAt) and local night inside the pine panels; below the horizon the
-//      ground colour, so any sliver between the ground disc's far edge and the horizon matches;
+//      ground colour, so any sliver between the ground disc's far edge and the horizon matches. Day and night mix in
+//      sRGB (paperMix), as the CSS tokens transition, so the sky tracks the HTML paper through the toggle;
 //   2. the Milky Way (milkyway.js): sage stipple by day, an ivory-2 haze by night (13 % peak); the low tier keeps the
 //      haze and skips the stipple (uMilkyStipple 0), and the stipple is skipped wherever the sky is fully night;
 //   3. the ink rings (rings.js): horizon rule and ticks, altitude ticks, equator, ecliptic calendar ring, the Sun's
 //      day arc, and the meridian ruler at 05; a second plate in sage when out of register (02), sector shear (02);
-//   4. calm rects, the intro reveal and the footer fade on all ink;
+//   4. calm rects (ink × (1 - min(1.15 · calm, 1)): 8 % at the nominal peak, 0 under contrast-more), the intro reveal
+//      and the footer fade on all ink;
 //   5. dithering of the gradients only, after the colour-space conversion, so flat paper stays byte-exact.
 //
 // The view ray is computed per vertex from uniform matrices (camera.projectionMatrixInverse with the lens shift, and
@@ -63,18 +65,23 @@ void main(){
   float n = nightAt(alt01(alt));
   float calm = calmMask();
 
-  // 1. Paper. Sky above the horizon, ground colour below, blended over the one px at the horizon.
+  // 1. Paper. Sky above the horizon, ground colour below, blended over the one px at the horizon. Day and night mix in
+  // sRGB (paperMix), as the CSS --paper and --paper-2 tokens do, so the sky tracks the HTML through the toggle; the
+  // zenith ends are --paper's and the band's horizon ends --paper-2's (review art-10). The band itself stays linear.
   float band = 1.0 - smoothstep(0.0, radians(12.0), alt);
-  vec3 sky = mix(mix(uIvory, uVellum, band), mix(uPineDeep, uPineSurface, band), n);
+  vec3 sky = paperMix(mix(uIvory, uVellum, band), mix(uPineDeep, uPineSurface, band), n);
   float n0 = nightAt(0.0);
-  vec3 ground = mix(uVellum, uPineDeep, n0);
+  vec3 ground = paperMix(uVellum, uPineDeep, n0);
   float above = clamp(alt / gAlt + 0.5, 0.0, 1.0);
   vec3 col = mix(ground, sky, above);
   float nPaper = mix(n0, n, above);
   // Gradient mask for dithering: 0 wherever the paper is flat (pure brand colour).
   float grad = max(band * (1.0 - band) * above, nPaper * (1.0 - nPaper)) * 12.0;
 
-  float inkFade = (1.0 - calm) * (1.0 - uFooter) * uInkGain;
+  // Calm (review art-03): ink inside a calm rect drops to 8 % of its strength at the nominal calm peak (0.8) and to 0
+  // under prefers-contrast: more (0.95), as the bezel and the contours. The shaders mix in linear light, so a nominal
+  // 20 % line read at about 23 % of the full swing on the night sky, straight through the hero H1.
+  float inkFade = (1.0 - min(calm * 1.15, 1.0)) * (1.0 - uFooter) * uInkGain;
   float introInk = smoothstep(0.2, 0.5, uIntro);
 
   // 2. Milky Way. The day stipple (the costly part: a 2 × 2 cell loop) runs only where some day remains and the tier

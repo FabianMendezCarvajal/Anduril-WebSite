@@ -21,6 +21,10 @@
 // Edges: a label that would run past the viewport edge flips to the other side of its anchor (offset and alignment
 // mirrored) and gets the class is-flip. Its size is estimated from the text length in the .world-label type (DM Mono
 // 10.5 px, .14em tracking), or given as spec.width, so no layout is read; flip: false turns this off.
+// Collisions (review resp-02): labels are placed in candidate order (the FrameState's first). A label whose estimated box
+// overlaps one placed before it moves up, so its foot sits 2 px above the other label's head (below it instead when
+// that would leave the viewport); its rule still hangs from the label's left edge. This happens where the bezel is
+// small, e.g. 04's waypoint labels on a landscape phone.
 
 /** Most labels shown at once (spec 5.3). */
 export const MAX_VISIBLE = 10;
@@ -36,6 +40,10 @@ const PAD_PX = 16;
 const LINE_PX = 21;
 /** Labels flip away from an edge closer than this, CSS px. */
 const EDGE_PX = 8;
+/** Gap between two labels stacked to avoid an overlap, CSS px. */
+const STACK_GAP = 2;
+/** At most this many stacking moves per label and frame (the label set is small). */
+const STACK_TRIES = 4;
 
 const BASE_CLASS = 'world-label';
 
@@ -83,6 +91,12 @@ export function createLabels(ctx, el) {
   const candX = new Float64Array(MAX_VISIBLE);
   const candY = new Float64Array(MAX_VISIBLE);
   const candSlot = new Int16Array(MAX_VISIBLE);
+  // Placement of each candidate (scratch): anchor point after the offset, alignment, flip and the estimated box.
+  const plX = new Float64Array(MAX_VISIBLE), plY = new Float64Array(MAX_VISIBLE);
+  const plAx = new Float64Array(MAX_VISIBLE), plAy = new Float64Array(MAX_VISIBLE);
+  const plFlip = new Uint8Array(MAX_VISIBLE);
+  const boxL = new Float64Array(MAX_VISIBLE), boxT = new Float64Array(MAX_VISIBLE);
+  const boxW = new Float64Array(MAX_VISIBLE), boxH = new Float64Array(MAX_VISIBLE);
   const proj = { x: 0, y: 0, visible: false };
   let frameNo = 0;
   let shown = 0;
@@ -137,27 +151,53 @@ export function createLabels(ctx, el) {
     return n + 1;
   }
 
-  /** Write one label into its slot, touching the DOM only where something changed. */
-  function write(slot, spec, x, y) {
+  /**
+   * Place candidate k: offset and alignment, mirrored away from a viewport edge the label would cross, and its
+   * estimated box (no layout read).
+   */
+  function place(k) {
+    const spec = candSpec[k];
+    const al = spec.align, o = spec.offset;
+    let ax = al ? +al[0] || 0 : 0, ay = al ? (al[1] == null ? 1 : +al[1] || 0) : 1;
+    let dx = o ? +o[0] || 0 : 0, dy = o ? +o[1] || 0 : 0;
+    const bw = spec.width > 0 ? spec.width : String(spec.text).length * CHAR_PX + PAD_PX;
+    const bh = spec.height > 0 ? spec.height : LINE_PX;
+    let flipped = false;
+    if (spec.flip !== false) {
+      const vw = ctx.view.w, vh = ctx.view.h;
+      const left = candX[k] + dx - ax * bw, top = candY[k] + dy - ay * bh;
+      if ((left + bw > vw - EDGE_PX && ax < 0.5) || (left < EDGE_PX && ax > 0.5)) { ax = 1 - ax; dx = -dx; flipped = true; }
+      if ((top < EDGE_PX && ay > 0.5) || (top + bh > vh - EDGE_PX && ay < 0.5)) { ay = 1 - ay; dy = -dy; }
+    }
+    const x = candX[k] + dx, y = candY[k] + dy;
+    plX[k] = x; plY[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = flipped ? 1 : 0;
+    boxL[k] = x - ax * bw; boxT[k] = y - ay * bh; boxW[k] = bw; boxH[k] = bh;
+  }
+
+  /** Move candidate k clear of the shown candidates placed before it (stacked above them, or below near the top). */
+  function unstack(k) {
+    for (let t = 0; t < STACK_TRIES; t++) {
+      let hit = -1;
+      for (let j = 0; j < k; j++) {
+        if (candSlot[j] < 0) continue;
+        if (boxL[k] < boxL[j] + boxW[j] && boxL[j] < boxL[k] + boxW[k] &&
+            boxT[k] < boxT[j] + boxH[j] && boxT[j] < boxT[k] + boxH[k]) { hit = j; break; }
+      }
+      if (hit < 0) return;
+      let top = boxT[hit] - STACK_GAP - boxH[k];
+      if (top < EDGE_PX) top = boxT[hit] + boxH[hit] + STACK_GAP;
+      plY[k] += top - boxT[k];
+      boxT[k] = top;
+    }
+  }
+
+  /** Write placed candidate k into its slot, touching the DOM only where something changed. */
+  function write(slot, spec, k) {
     slot.used = frameNo;
     if (slot.id !== spec.id) slot.id = spec.id;
     const text = String(spec.text);
     if (slot.text !== text) { slot.text = text; slot.el.textContent = text; }
-
-    // Offset and alignment, mirrored away from a viewport edge the label would cross.
-    const al = spec.align, o = spec.offset;
-    let ax = al ? +al[0] || 0 : 0, ay = al ? (al[1] == null ? 1 : +al[1] || 0) : 1;
-    let dx = o ? +o[0] || 0 : 0, dy = o ? +o[1] || 0 : 0;
-    let flipped = false;
-    if (spec.flip !== false) {
-      const vw = ctx.view.w, vh = ctx.view.h;
-      const bw = spec.width > 0 ? spec.width : text.length * CHAR_PX + PAD_PX;
-      const bh = spec.height > 0 ? spec.height : LINE_PX;
-      const left = x + dx - ax * bw, top = y + dy - ay * bh;
-      if ((left + bw > vw - EDGE_PX && ax < 0.5) || (left < EDGE_PX && ax > 0.5)) { ax = 1 - ax; dx = -dx; flipped = true; }
-      if ((top < EDGE_PX && ay > 0.5) || (top + bh > vh - EDGE_PX && ay < 0.5)) { ay = 1 - ay; dy = -dy; }
-    }
-    x += dx; y += dy;
+    const x = plX[k], y = plY[k], ax = plAx[k], ay = plAy[k], flipped = plFlip[k] === 1;
 
     // Classes: is-signed (CSS tick), is-gilt, is-flip (the label hangs to the left of its anchor: the rule moves to
     // the right edge), plus the spec's own.
@@ -206,11 +246,13 @@ export function createLabels(ctx, el) {
       slots[pick].used = frameNo;
     }
 
-    // 4. Write the shown labels, hide the rest.
+    // 4. Place the shown labels in order, clear of the ones before them; write them and hide the rest.
     shown = 0;
     for (let c = 0; c < n; c++) {
       if (candSlot[c] < 0) continue;
-      write(slots[candSlot[c]], candSpec[c], candX[c], candY[c]);
+      place(c);
+      unstack(c);
+      write(slots[candSlot[c]], candSpec[c], c);
       shown++;
     }
     for (let s = 0; s < slots.length; s++) {

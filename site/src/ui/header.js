@@ -20,7 +20,8 @@
 // Options: { store, observer, onMenu?: (open: boolean) => void (main.js stops / starts Lenis), timeZone?: string }.
 // Elements are found by id (#readout, #frame-coords, #frame-clock, #menu-toggle, #site-menu); a missing one is skipped.
 
-const NARROW_QUERY = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000)';
+const NARROW_QUERY = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), '
+  + '(max-width: 1199.98px) and (max-height: 499.98px)';
 
 /** '4.71° N, 74.07° W': two decimals, hemisphere letters. */
 export function formatCoords(latDeg, lonDeg) {

@@ -2,8 +2,9 @@
 // at each star, drawn by world/ink-lines.js in one draw call inside the equatorial group.
 //
 // Day: sage at 46 %; night: ivory-2 at 30 %; 1 CSS px (1.25 on the Low tier). (Spec 1.2 drafted 38 % / 20 %; review
-// art-01 raised them so the figures read in the hero. Inside a calm rect they stay at 9 % / 6 %.) During the intro the figures ink
-// themselves segment by segment, in catalogue order (constellation by constellation, then by segment within it).
+// art-01 raised them so the figures read in the hero. Inside a calm rect they drop to 8 % of that, 3.7 % / 2.4 %,
+// review art-03.) During the intro the figures ink themselves segment by segment, in catalogue order (constellation
+// by constellation, then by segment within it).
 // While the chart is out of register (02) a second plate is drawn in sage, offset by uMisregPx.
 //
 // Uniforms owned (spec 7.3): uWidth, uGap (and the instance count). Reads FrameState: misreg.

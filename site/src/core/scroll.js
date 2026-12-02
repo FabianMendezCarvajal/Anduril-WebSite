@@ -23,8 +23,8 @@
 // document.fonts.ready; and every remeasure() call):
 //   anchors A0..A10   tops of [data-station="0".."10"] in document px; in the narrow layout a section's .plate when it
 //                     has one (spec 5.1: the camera reaches the station when the plate's top passes the reading line)
-//   calm              every [data-calm] element's document rect; empty for the hero copy's calm rects while the
-//                     narrow sky sheet is open (html.sky-open: the copy fades so the sky behind it can be seen)
+//   calm              every [data-calm] element's document rect; empty for the hero's calm rects (copy and sky note)
+//                     while the narrow sky sheet is open (html.sky-open: the copy fades so the sky behind it can be seen)
 //   pine              every [data-pine] element's document rect (raw: world/index.js insets them by 24 px)
 //   window            #rose-window's document rect
 //   copyRight[i]      the right edge of station i's [data-copy] column (viewport px), for the camera auto-fit
@@ -128,8 +128,9 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
   const plateEls = stationEls.map((el) => (el ? el.querySelector(':scope > .plate') : null));
   const copyEls = stationEls.map((el) => (el ? el.querySelector('[data-copy]') : null));
   const calmEls = Array.from(doc.querySelectorAll('[data-calm]'));
-  // The hero copy's calm rects give way while the narrow sky sheet is open (html.sky-open, ui/sky-controls.js).
-  const heroCalm = calmEls.map((el) => !!el.closest('.hero-copy'));
+  // The hero's calm rects (the copy and the sky note) give way while the narrow sky sheet is open (html.sky-open,
+  // ui/sky-controls.js): the copy fades and the note sits under the sheet.
+  const heroCalm = calmEls.map((el) => !!el.closest('.sheet--hero'));
   const pineEls = Array.from(doc.querySelectorAll('[data-pine]'));
   const windowEl = doc.getElementById('rose-window');
   const methodEl = stationEls[4];

@@ -24,6 +24,10 @@
 // canvas#sky-fallback turns time by 2 minutes per CSS px (right = later). It claims the gesture only when it is
 // x-dominant after 8 px (touch-action: pan-y keeps vertical scrolling native).
 // Escape inside the open panel closes it and returns focus to its summary.
+// The drag hint (p.sky-hint, "Drag the sky · turn the hours", review art-11): the first time the visitor turns the sky
+// (a claimed drag, the slider, ±1 h or Now) this module adds html.sky-hint-used, which fades the hint out, and stores
+// sessionStorage[STORAGE.skyHint] = '1' (try/catch); the head script in index.html sets the class before first paint
+// on later loads in the session. CSS also hides it while the panel is open and in every fallback.
 //
 // The open panel and the sky behind it (review int-02, int-04, a11y-03):
 // - details#sky-more ("Place and stars": the place form, "Use my location" and the star list) is kept open on wide and
@@ -51,7 +55,7 @@
 // lazily imported catalogue: const cat = catalog(), names = matchStarNames(cat), buf = [];
 //   getVisibleStars = () => computeNamedStars(observer.get(), cat, names, buf);
 
-import { STUDIO } from '../config.js';
+import { STUDIO, STORAGE } from '../config.js';
 import { formatStarDetail } from './star-tags.js';
 import { formatOffset } from './header.js';
 
@@ -62,7 +66,8 @@ const CLAIM_PX = 8;
 const ANNOUNCE_MS = 450;
 const SHEET_CLOSE_VH = 0.3;           // a bottom sheet closes after the page scrolled this much (× innerHeight)
 /** The bottom-sheet layout (components.css, the narrow media query). */
-const SHEET_MQ = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000)';
+const SHEET_MQ = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), '
+  + '(max-width: 1199.98px) and (max-height: 499.98px)';
 
 /**
  * Altitude and azimuth (radians) of the matched named stars for a SkyState, written into reused objects.
@@ -187,19 +192,28 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
 
   const offObserver = observer.onChange((sky, reason) => sync(reason));
 
+  // --- the drag hint: gone after the first turn of the sky in this session ----------------------------------------------
+  const html = document.documentElement;
+  function hintUsed() {
+    if (html.classList.contains('sky-hint-used')) return;
+    html.classList.add('sky-hint-used');
+    try { window.sessionStorage.setItem(STORAGE.skyHint, '1'); } catch (e) { /* storage blocked: it shows again next load */ }
+  }
+
   if (time) {
-    time.addEventListener('input', () => observer.setOffsetHours(+time.value), on);
+    time.addEventListener('input', () => { hintUsed(); observer.setOffsetHours(+time.value); }, on);
     // Ticks skipped the value text while focused: bring it up to date once focus leaves (nobody hears it then).
     time.addEventListener('blur', () => time.setAttribute('aria-valuetext', observer.caption()), on);
     time.addEventListener('keydown', (e) => {
       if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
       e.preventDefault();
+      hintUsed();
       observer.setOffsetHours(Math.round(observer.get().offsetHours) + (e.key === 'PageUp' ? 24 : -24));
     }, on);
   }
-  if (back) back.addEventListener('click', () => { observer.stepHours(-1); announceSoon(); }, on);
-  if (fwd) fwd.addEventListener('click', () => { observer.stepHours(1); announceSoon(); }, on);
-  if (nowBtn) nowBtn.addEventListener('click', () => { observer.now(); announceSoon(); }, on);
+  if (back) back.addEventListener('click', () => { hintUsed(); observer.stepHours(-1); announceSoon(); }, on);
+  if (fwd) fwd.addEventListener('click', () => { hintUsed(); observer.stepHours(1); announceSoon(); }, on);
+  if (nowBtn) nowBtn.addEventListener('click', () => { hintUsed(); observer.now(); announceSoon(); }, on);
 
   if (placeForm && lat && lon) {
     const clear = (el) => () => el.setCustomValidity('');
@@ -312,7 +326,6 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
   }
 
   // --- the open panel: the sky behind it, the bottom sheet ---------------------------------------------------------------
-  const html = document.documentElement;
   const summary = panel ? panel.querySelector(':scope > summary') : null;
   const body = panel ? panel.querySelector('.sky-panel-body') : null;
   const more = /** @type {HTMLDetailsElement|null} */ ($('sky-more'));
@@ -436,6 +449,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
         if (Math.abs(dx) >= CLAIM_PX && Math.abs(dx) > Math.abs(dy)) {
           g.claimed = true;
           g.x = e.clientX;                     // start from here: no jump of the claim threshold
+          hintUsed();
           try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
         } else if (Math.abs(dy) >= CLAIM_PX) {
           g = null;                            // a vertical gesture: leave it to the page

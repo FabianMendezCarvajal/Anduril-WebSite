@@ -20,6 +20,10 @@
 :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .world-labels,
 :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .sky-drag,
 :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .rose-handle { display: none; }
+/* The hero's drag hint belongs to the 3D sky (the planisphere's own drag needs no cue). During a context loss the 3D
+   hero keeps its layout, so the hint only turns invisible there. */
+:root:is(.no-webgl, .plain-map, .no-js) .sky-hint { display: none; }
+:root.world-lost .sky-hint { visibility: hidden; }
 
 /* --------------------------------------------------------------------------
    Every section is a printed sheet.
@@ -59,9 +63,10 @@
 :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto::after { content: "Sheet 01 \00b7" " The note on the name"; }
 :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto { padding-block: clamp(96px, 10vw, 144px); }
 
-/* Pine panels are fully opaque on paper. */
-:root:is(.no-webgl, .plain-map, .no-js) .sheet--pine,
-:root:is(.no-webgl, .plain-map, .no-js) .contact-panel { background: var(--pine); }
+/* Pine panels are fully opaque on paper (also when the WebGL context is lost: without the scene's local night the
+   94 % pine showed the paper through, around the opaque edge shadows of layout.css and components.css). */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .sheet--pine,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .contact-panel { background: var(--pine); }
 :root:is(.no-webgl, .plain-map, .no-js) .sheet--pine::before { border-top-color: var(--pine-rule); }
 
 /* The footer's middle band is opaque pine-deep, the SVG rose always shown. */
@@ -152,7 +157,8 @@
    Wide sheets use the whole grid when there is no scene on the right:
    the heading holds columns 1-5, the copy runs in columns 7-12.
    -------------------------------------------------------------------------- */
-@media (min-width: 1024px) and (min-aspect-ratio: 1/1) {
+/* (A window under 500 px tall and under 1200 wide is narrow, layout.css, so it takes the stacked rules below.) */
+@media (min-width: 1024px) and (min-aspect-ratio: 1/1) and (min-height: 500px), (min-width: 1200px) and (min-aspect-ratio: 1/1) {
   :root:is(.no-webgl, .plain-map, .no-js) :is(.sheet--terrain, .sheet--routes, .sheet--method) .sheet-inner > .sec-head {
     grid-column: 1 / 6;
     grid-row: 1;
@@ -190,7 +196,7 @@
 }
 
 /* Medium widths below 1024: the figures follow the copy instead of sitting beside it. */
-@media (max-width: 1023.98px), (max-aspect-ratio: 999/1000) {
+@media (max-width: 1023.98px), (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .survey-figure,
   :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .about-figure {
     grid-column: 1 / -1;
@@ -213,12 +219,14 @@
   :root:is(.no-webgl, .plain-map, .no-js) .hero-inner { min-height: 0; padding-bottom: 56px; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-note,
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { position: static; grid-column: 1 / -1; margin-top: 28px; }
+  /* The note follows the planisphere in the page flow: none of the 3D hero's placement (layout.css). */
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-note { grid-row: auto; align-self: auto; margin-bottom: 0; padding-top: 0; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { margin-top: 16px; justify-self: start; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel-body { left: 0; right: auto; }
 }
 
 /* Narrow fallback: plates stay collapsed, sections get ordinary space. */
-@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   :root:is(.no-webgl, .plain-map, .no-js) .plate { height: 0; visibility: hidden; }
   :root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero) { padding-block: 72px 16px; }
   :root:is(.no-webgl, .plain-map, .no-js) .sheet--pine { padding-bottom: 64px; }
@@ -229,6 +237,7 @@
   :root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero)::after { top: 20px; left: var(--margin); }
   :root:is(.no-webgl, .plain-map, .no-js) .hero-inner { display: flex; }
   :root:is(.no-webgl, .plain-map, .no-js) .hero-sky { margin-top: 40px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .hero-inner > .hero-copy { margin-bottom: 0; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-note { margin-top: 32px; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { align-self: flex-start; }
 }

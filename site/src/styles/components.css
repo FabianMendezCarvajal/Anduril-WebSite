@@ -376,6 +376,33 @@
   text-transform: none;
 }
 
+/* The drag cue for "Turn the sky" (review art-11): a DM Mono slip like the projected labels, so it reads over the
+   stars and lines without a calm rect (which would quiet the horizon around it). Placed by layout.css: on the right,
+   level with the note on wide and medium; in the open sky band under the buttons on narrow. It never takes a press, so
+   a drag that starts on it still turns the sky. It fades out once the sky has been turned in this session
+   (html.sky-hint-used, ui/sky-controls.js and the head script) and while the panel is open. */
+.sky-hint {
+  margin: 0;
+  padding: 3px 8px;
+  font-family: var(--f-mono);
+  font-size: var(--fs-mono-s);
+  line-height: 1.4;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--label);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity .3s var(--ease), visibility 0s;
+}
+:root.sky-hint-used .sky-hint,
+.hero-inner:has(.sky-panel[open]) > .sky-hint {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s var(--ease), visibility 0s linear .3s;
+}
+
 /* The sky panel: a <details> that opens upward as an opaque vellum card. */
 .sky-summary {
   display: inline-flex;
@@ -1366,6 +1393,9 @@
   gap: clamp(36px, 4vw, 52px);
   padding: clamp(32px, 4vw, 60px);
   background: var(--pine-panel);
+  /* Opaque pine (the panel over local night) on the 48 px edge, where the scene's pine rect (inset 24 px, feathered
+     24 px) let the day sky through as a light bevel (review art-05). It paints under the content, ticks and form. */
+  box-shadow: inset 0 0 0 48px var(--pine-panel-edge);
   color: var(--ink);
 }
 .contact-panel::before { --c: var(--sage); }
@@ -1427,7 +1457,11 @@
   transition: border-color .2s var(--ease);
 }
 .field textarea { min-height: 140px; resize: vertical; }
-.field textarea::placeholder { color: rgba(191, 208, 198, .62); }
+/* .75 composites to #94A99F on the field, 5.4:1 (review a11y-08: .62 gave 4.2:1); still well under the entered #F4EFE4. */
+.field textarea::placeholder { color: rgba(191, 208, 198, .75); }
+/* Focusing a field (contact.js focuses the first invalid one after a submit) scrolls it 40 px further below the header
+   than an anchor, so its label above stays in view too (review a11y-04). */
+.field :is(input, select, textarea) { scroll-margin-top: calc(var(--anchor-offset) + 40px); }
 .field input:hover,
 .field select:hover,
 .field textarea:hover { border-bottom-color: rgba(244, 239, 228, .8); }
@@ -1654,14 +1688,14 @@
 /* ==========================================================================
    Medium and narrow adjustments for components
    ========================================================================== */
-@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
   .logo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .primary-nav a { font-size: 14px; }
   .header-cta { padding-inline: 14px; }
   .site-header .readout { border-top: 0; }
 }
-@media (max-width: 1100px) and (min-width: 768px) and (min-aspect-ratio: 1/1) {
+@media (max-width: 1100px) and (min-width: 768px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
   .cases { grid-template-columns: minmax(0, 1fr); }
   .case { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); column-gap: var(--gutter); }
   .case .case-sheet,
@@ -1669,7 +1703,8 @@
   .case .case-dl { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
 }
 
-@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+/* Narrow (layout.css): phones in either orientation and portrait tablets. */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   .primary-nav,
   .site-header .readout,
   .header-cta { display: none; }
@@ -1680,7 +1715,9 @@
 
   .sec-head h2 { max-width: none; }
   .btn { white-space: normal; text-align: left; }
-  .hero-actions .btn { flex: 1 1 auto; }
+  /* The hero CTAs share one row (review art-08), so the sky shows below them on the first screen. */
+  .hero-actions { flex-wrap: nowrap; gap: 8px; }
+  .hero-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; text-align: center; }
 
   /* The sky controls collapse to a chip; the panel opens as a compact bottom sheet (review int-02): the caption, the
      slider and ±1 h / Now, at most 38svh with its summary, so the sky stays visible above it (the director lowers the
@@ -1817,6 +1854,11 @@
   .plain-switch { text-align: left; }
 }
 
+/* Under 375 px the hero CTA's arrow steps aside, so "Book a survey" stays on one line beside its partner. */
+@media (max-width: 374.98px) {
+  .hero-actions .i-arrow { display: none; }
+}
+
 /* ==========================================================================
    prefers-contrast: more: opaque panels, stronger secondary ink
    ========================================================================== */
@@ -1824,10 +1866,30 @@
   :root { --ink-2: var(--ink); --label: var(--ink); }
   .sheet--pine,
   .contact-panel { background: #143D31; }
-  .site-header { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .world-label,
   .star-tag { background: var(--paper); }
   .field input,
   .field select,
   .field textarea { border-color: #BFD0C6; }
+}
+
+/* ==========================================================================
+   forced-colors: active (Windows contrast themes; review a11y-05)
+   The system palette replaces backgrounds with Canvas, so the states that are drawn only as a fill would vanish:
+   the white one-colour client logos (on near-white in a light theme), the selected route tab, the pressed symptom's
+   rule, the Plain-map switch's knob and track, and the survey bars. These keep their own, explicit colours.
+   ========================================================================== */
+@media (forced-colors: active) {
+  /* The logos are white artwork: keep each cell on pine, whatever the theme's Canvas. */
+  .logo-cell { forced-color-adjust: none; background: #143D31; color: #BFD0C6; border-color: #22493D; }
+  /* The selected tab in the system's selection colours (a border alone reads like the focus ring). */
+  .route-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .route-tab[aria-selected="true"] .sym { color: HighlightText; }
+  /* The pressed symptom: a full-height Highlight bar instead of the 2 px ink rule. */
+  .ledger-row:has([aria-pressed="true"])::before { forced-color-adjust: none; background: Highlight; width: 4px; transform: none; }
+  /* The switch: the knob in ButtonText; on, a Highlight track with a HighlightText knob. */
+  .plain-switch-track::after { forced-color-adjust: none; background: ButtonText; }
+  .plain-switch[aria-pressed="true"] .plain-switch-track { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .plain-switch[aria-pressed="true"] .plain-switch-track::after { background: HighlightText; }
+  .survey-bar-fill { forced-color-adjust: none; background: CanvasText; }
 }

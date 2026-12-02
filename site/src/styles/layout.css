@@ -2,10 +2,12 @@
    layout.css: fixed layers, sheet frame, header, menu, the 12-column grid,
    sections (sheets), plates, panels and the three layout modes (spec 5.1).
 
-   Modes (kept in step with core/scroll.js and camera-rig.js):
+   Modes (kept in step with core/camera-rig.js layoutMode(), which core/scroll.js and main.js use, and with the
+   queries in components.css, fallback.css, ui/header.js and ui/sky-controls.js):
      wide    width >= 1200
-     medium  768 <= width < 1200 and aspect >= 1
-     narrow  otherwise
+     medium  768 <= width < 1200, aspect >= 1 and height >= 500
+     narrow  otherwise (phones in either orientation, portrait tablets; review resp-02: a landscape phone 768-1199
+             wide but under 500 tall got the medium layout, with the CTAs below the fold)
    Base rules are the wide layout; medium and narrow override at the end.
    ========================================================================== */
 
@@ -85,6 +87,22 @@
    The sheet frame: neatline inset 12 px, survey ticks outside it,
    coordinates and clock on the bottom edge.
    -------------------------------------------------------------------------- */
+/* The top mat: opaque paper from the viewport's top edge down to the header and the frame (--header-top), so scrolled
+   copy never shows sliced in the band above them (review art-09, int-13). It lies under the sheet frame (z 19), whose
+   top tick ruler stays drawn on it, and above main. In the narrow layout --frame is 0, so it is only the safe-area
+   inset above the header (0 on most screens). */
+body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--header-top);
+  z-index: calc(var(--z-frame) - 1);
+  pointer-events: none;
+  background: var(--paper);
+}
+
 .sheet-frame {
   position: fixed;
   top: var(--header-top);
@@ -126,8 +144,10 @@
 .frame-edge--l { left: -11px; transform: scaleX(-1); }
 .frame-edge--r { right: -11px; }
 
+/* The chips sit above the tick strip (::after), so no tick runs through their letters (review art-09). */
 .frame-label {
   position: absolute;
+  z-index: 1;
   bottom: -.7em;
   padding: 0 8px;
   font-family: var(--f-mono);
@@ -159,9 +179,9 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: clamp(20px, 2.4vw, 40px);
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.05);
-  backdrop-filter: blur(10px) saturate(1.05);
+  /* Opaque paper, like the sheet it heads: no glass (review art-09: 90 % paper plus a blur read as frosted grey over
+     the pine panels). */
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -275,17 +295,35 @@ main {
 .hero-inner > * { pointer-events: auto; }
 /* The open sky panel (a bottom sheet on narrow) must stack above the legend strip that follows the hero. */
 .hero-inner:has(.sky-panel[open]) { z-index: 5; }
-.sky-note {
-  position: absolute;
-  left: 0;
-  bottom: 23vh;
-  bottom: 23lvh;
+/* The sky note sits on the left just above the horizon, 23vh above the hero's foot (spec 3.3). It lives in the hero
+   grid's second row, pushed to the row's end by that bottom margin, so whenever the copy is taller than the room above
+   it (short windows, 200 % zoom, text spacing) it drops below the buttons, 28 px under them, and the hero grows,
+   instead of being drawn over them (review a11y-02, resp-01). It is text only and never takes a click. A calm rect
+   (data-calm) quiets the sky behind it (review art-03). */
+.hero-inner > .sky-note {
+  grid-column: 1 / 7;
+  grid-row: 2;
+  align-self: end;
+  justify-self: start;
+  margin: 28px 0 23vh;
+  margin-bottom: 23lvh;
+  pointer-events: none;
 }
 .sky-panel {
   position: absolute;
   right: 0;
   bottom: max(24px, 6vh);
   z-index: 2;
+}
+/* The drag hint sits on the right, over the drag surface, its foot level with the note's: 23lvh above the foot of a
+   one-viewport hero, i.e. 77lvh from the page top, just above the horizon (78 %). Placed from the top, so it stays by
+   the horizon when a short window grows the hero. */
+.hero-inner > .sky-hint {
+  position: absolute;
+  right: 0;
+  top: 77vh;
+  top: 77lvh;
+  transform: translateY(-100%);
 }
 .hero-sky { display: none; }
 
@@ -301,8 +339,13 @@ main {
 .sheet--notes .note { grid-column: 1 / 9; }
 
 /* ---- 06 Charted: full-bleed pine panel ---- */
+/* The scene paints local night inside the panel's pine rect, inset 24 px and feathered 24 px (spec 3.10, Appendix A:
+   the inset hides a frame of scroll lag). By day that 48 px edge let 6 % of the ivory sky through the 94 % pine as a
+   lighter band, so an opaque inset shadow in the panel's colour over local night covers it, under the content
+   (review art-05). 06 is full bleed: its side edges lie past the canvas, so only the top and bottom need it. */
 .sheet--pine {
   background: var(--pine-panel);
+  box-shadow: inset 0 48px 0 0 var(--pine-panel-edge), inset 0 -48px 0 0 var(--pine-panel-edge);
   color: var(--ink);
 }
 .sheet--clients .sheet-inner > .sec-head,
@@ -366,9 +409,9 @@ main {
 .footer-end { grid-column: 8 / -1; justify-self: end; }
 
 /* ==========================================================================
-   Medium: 768 <= width < 1200 and aspect >= 1. Copy in columns 1-7.
+   Medium: 768 <= width < 1200, aspect >= 1, height >= 500. Copy in columns 1-7.
    ========================================================================== */
-@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
   .sheet,
   .sheet--terrain,
   .sheet--method,
@@ -376,8 +419,10 @@ main {
   .sheet--about,
   .sheet--manifesto { --copy: 1 / 8; }
   .hero-copy { grid-column: 1 / 9; }
-  /* The medium hero lens (fov 46) puts the horizon at 75 % of the canvas: keep the note just above it. */
-  .sky-note { bottom: 26vh; bottom: 26lvh; }
+  /* The medium hero lens (fov 46) puts the horizon at 75 % of the canvas: keep the note just above it, on one line,
+     and the drag hint level with it. */
+  .hero-inner > .sky-note { grid-column: 1 / -1; margin-bottom: 26vh; margin-bottom: 26lvh; }
+  .hero-inner > .sky-hint { top: 74vh; top: 74lvh; }
   .name-note { grid-column: 1 / 8; }
   .sheet--about .principles { grid-column: 1 / 8; }
   .sheet--survey .survey-card { grid-column: 1 / 7; }   /* six columns on medium (spec 3.11) */
@@ -399,10 +444,25 @@ main {
 }
 
 /* ==========================================================================
-   Narrow: phones and portrait tablets. Single column, 16 px gutters,
-   no frame, no readout; "figure between texts" with plates (spec 5.1).
+   Short wide and medium windows (laptops at 1366 × 768, 1280 × 720, 1024 × 600)
    ========================================================================== */
-@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+/* Under 820 px tall: less air above the kicker, so the copy, the note above the horizon and the panel still fit in
+   one viewport (review a11y-02). The narrow block below sets its own padding. */
+@media (min-width: 768px) and (max-height: 820px) {
+  .hero-inner { padding-top: calc(var(--header-top) + var(--header-h) + clamp(24px, 4vh, 120px)); }
+}
+/* Under 720 px tall the note gives up its place above the horizon and follows the buttons, 20 px under them, so the
+   hero stays one viewport tall and the panel stays on screen (review resp-01). */
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) and (max-height: 719.98px) {
+  .hero-inner > .sky-note { align-self: start; margin: 20px 0 0; }
+}
+
+/* ==========================================================================
+   Narrow: phones (either orientation) and portrait tablets. Single column,
+   16 px gutters, no frame, no readout; "figure between texts" with plates
+   (spec 5.1).
+   ========================================================================== */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   :root {
     --frame: 0px;
     --margin: 16px;
@@ -478,28 +538,49 @@ main {
   }
   .sheet--manifesto .name-note { margin-top: 40px; }
 
-  /* Hero: H1 at the top over a strong calm rect; the sky below it. */
+  /* Hero: H1 at the top over a strong calm rect, a band of open sky below the buttons, then the note just above the
+     horizon and the "Turn the sky" chip on the ground band (review art-08: the phone's first screen showed no sky).
+     The narrow hero lens puts the horizon at --hero-horizon of the canvas height (core/camera-rig.js, station 01:
+     sy 0.58 + tan 14.5° / (2 tan 29°) = 0.813). The note is in the flow, pushed down by margin-top: auto, so a short
+     screen (a landscape phone, 200 % zoom) puts it below the buttons and grows the hero instead of drawing it over the
+     H1 (review resp-03); the least gap is the copy's bottom margin, so neither calm rect grows into the open band. The
+     bottom padding holds the absolute chip (24 px + 46 px + a 12 px gap, also the floor) and lifts the note's foot to
+     30 px above the horizon, clear of the cardinal E over the horizon mark: 100svh - 81.3lvh + 30px from the hero's
+     foot. The chip stays absolute, so the hero does not reflow when the open panel turns into a fixed sheet. */
   .hero-inner {
+    --hero-horizon: .813;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
     min-height: 100svh;
     padding-top: calc(var(--header-top) + var(--header-h) + 32px);
-    padding-bottom: 24px;
+    padding-bottom: 82px;
+    padding-bottom: max(82px, calc(100svh - var(--hero-horizon) * 100lvh + 30px));
   }
-  .sky-drag { left: 0; top: 45%; bottom: 96px; }
+  #hero-title { font-size: clamp(40px, 11vw, 48px); }
+  /* The drag surface spans the hero; the copy column (above it, pointer-events: auto) keeps its own presses, so the
+     sky turns from the open band just below the buttons down to the chip. */
+  .sky-drag { left: 0; top: 0; bottom: 96px; }
   /* While the sky sheet is open (html.sky-open, ui/sky-controls.js) the hero copy steps back to a ghost, gives up its
      calm rect (core/scroll.js) and its pointer events, and the whole hero above the sheet turns the sky (review int-02).
      The 2D fallback keeps its copy: the planisphere sits below it, in the page flow. */
   .hero-copy { transition: opacity .3s var(--ease); }
   :root.sky-open:not(.no-webgl):not(.plain-map):not(.world-lost) .hero-copy { opacity: .15; pointer-events: none; }
   :root.sky-open .sky-drag { top: 0; bottom: 0; }
-  .sky-note {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 84px;
+  .hero-inner > .hero-copy { margin-bottom: 24px; }
+  .hero-inner > .sky-note {
+    align-self: auto;
+    margin: auto 0 0;
   }
+  /* The drag hint in the open band (review art-11): centred between the buttons and the note by its auto margins, the
+     note then 12 px under it at the least, so a short screen stacks copy, hint and note instead of overlapping them. */
+  .hero-inner > .sky-hint {
+    position: static;
+    transform: none;
+    align-self: center;
+    margin: auto 0;
+  }
+  .hero-inner > .sky-hint + .sky-note { margin-top: 12px; }
   .sky-panel {
     position: absolute;
     left: 0;
@@ -529,7 +610,7 @@ main {
 .doc-body p:not(.lede):not(.mono-label) { color: var(--ink-2); max-width: 62ch; }
 .doc-updated { margin-top: 36px; }
 .doc-footer { min-height: 0; }
-@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   .doc-sheet { padding-block: 112px 72px; }
   .doc-back { padding-inline: 14px; }
 }

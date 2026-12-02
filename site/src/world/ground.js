@@ -14,7 +14,7 @@
 //     faint dotted sage line from the gilt tip to r = 90, so the long point visibly aims at the W horizon;
 //   - survey hills (07): five gaussian hills with a contour every 10 score points (index at 50), countable rings; a
 //     focused hill in full ink, the others at 45 %; the base terrain flattens (uBaseMix = 1 - uHillMix).
-// Paper: mix(vellum, pine-deep, nightAt(0)), the same colour the sky backdrop paints below the horizon, so the far edge
+// Paper: paperMix(vellum, pine-deep, nightAt(0)) (the sRGB mix of glsl/common.js), the same colour the sky backdrop paints below the horizon, so the far edge
 // of the disc is invisible and flat ground renders the brand hex exactly. From the horizon down to 24 CSS px below it
 // the paper is transparent (fading back in by 32 px), so the sky's horizon ruler shows through on identical paper: its
 // azimuth ticks hang up to 20 px below the rule, and a sheared sector's rule drops up to 6.5 px (02). Ink is composited
@@ -260,13 +260,14 @@ void main(){
   float inkFade = fade * uInkGain;
   float camDist = distance(cameraPosition, vec3(p.x, 0.0, p.y));
 
-  // Paper: exactly the colour the sky backdrop paints below the horizon. Transparent from the horizon down to 24 CSS px
+  // Paper: exactly the colour the sky backdrop paints below the horizon (mixed in sRGB through the toggle, paperMix, as
+  // the CSS tokens are; review art-10). Transparent from the horizon down to 24 CSS px
   // (opaque again by 32 px), so the sky's ruler edge shows through on the same paper: the azimuth ticks hang up to
   // 20 px below the rule, and a sheared sector's rule drops up to 6.5 px (02). The ink below is laid over it as usual.
   vec3 toP = vec3(p.x, 0.0, p.y) - cameraPosition;
   float dep = atan(-toP.y, length(toP.xz));                       // depression below the horizon, radians
   float depPx = dep / max(length(vec2(dFdx(dep), dFdy(dep))), 1e-9) / uDpr;
-  vec4 acc = vec4(mix(uVellum, uPineDeep, n), 1.0) * smoothstep(${glf(HORIZON_BAND[0])}, ${glf(HORIZON_BAND[1])}, depPx);
+  vec4 acc = vec4(paperMix(uVellum, uPineDeep, n), 1.0) * smoothstep(${glf(HORIZON_BAND[0])}, ${glf(HORIZON_BAND[1])}, depPx);
   vec3 ink = mix(uPine, uIvory, n);
   vec3 inkLine = mix(uPine, uIvory2, n);
 

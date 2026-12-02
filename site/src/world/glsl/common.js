@@ -20,6 +20,11 @@
 //   float hash11(float), hash12(vec2), hash13(vec3)   Dave Hoskins "hash without sine", 0..1
 //   vec3  giltSlot(float n)                gilt-deep by day, gilt by night
 //   vec3  dayNight(vec3 day, vec3 night, float n)   = mix(day, night, n)
+//   vec3  paperMix(vec3 a, vec3 b, float n)  the day/night PAPER mix, interpolated in sRGB like the CSS --paper token
+//                                           transition, so the canvas paper tracks the HTML mid-toggle; returns a or b
+//                                           untouched at n <= 0 or n >= 1 (flat paper stays byte-exact). Line inks
+//                                           keep the linear mix. Uses three's sRGBTransferOETF/EOTF (ShaderMaterial
+//                                           fragment prefix)                                                      [frag]
 //   W_PI, W_TAU, W_DEG                     constants (named so they never clash with three's PI defines)
 //
 // Include exactly one chunk per stage (COMMON_VERTEX in the vertex shader, COMMON in the fragment shader); the two
@@ -114,6 +119,17 @@ float nightAt(float a01){ return max(nightSweep(a01), pineMask()); }
 
 // seam-safe derivative of an angle (radians) that wraps at ±PI
 float angleFw(float a){ return min(fwidth(a), fwidth(mod(a + 3.14159265, 6.28318531))); }
+
+// The paper's day/night mix in sRGB (review art-10). CSS interpolates the --paper token in sRGB; mixing the linear
+// palette instead put the canvas sky at rgb(194,191,182) against the header's rgb(129,141,132) at the toggle's
+// midpoint. The ends return their input (no transfer round trip), so the flat brand hex stays exact and the steady
+// state costs one compare; the transfer functions come from three's fragment prefix (colorspace_pars_fragment).
+vec3 paperMix(vec3 a, vec3 b, float n){
+  if (n <= 0.0) return a;
+  if (n >= 1.0) return b;
+  vec3 s = mix(sRGBTransferOETF(vec4(a, 1.0)).rgb, sRGBTransferOETF(vec4(b, 1.0)).rgb, n);
+  return sRGBTransferEOTF(vec4(s, 1.0)).rgb;
+}
 `;
 
 /** Vertex-stage chunk: shared uniforms + stage-neutral helpers. */

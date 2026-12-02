@@ -2,7 +2,9 @@
 //
 // One click on #theme-toggle, in one frame:
 //   1. sets <html data-theme="light|dark">: the @property colour tokens in tokens.css transition over 1.2 s on
-//      cubic-bezier(.65, 0, .35, 1) (200 ms under reduced motion, also handled by the CSS);
+//      cubic-bezier(.65, 0, .35, 1) (200 ms under reduced motion, also handled by the CSS); the paper tokens glide and
+//      the text tokens flip at the midpoint (review art-10), so this module's clock, the --paper transition, is the
+//      paper's;
 //   2. starts the store.night tween 0 ↔ 1 with the same duration and curve, which the director copies into
 //      FrameState.night and world/index.js into uNight;
 //   3. stores the choice in localStorage['anduril-theme'] (try/catch) and updates aria-pressed.
