@@ -1,9 +1,15 @@
 # Anduril website
 
+> **New: the standalone Three.js site lives in [`site/`](site/README.md)** ("the Westward Sky": the West identity drawn
+> over the real sky). Build with `cd site && npm install && npm run build`; Netlify picks it up through `netlify.toml`.
+> The Squarespace kit below is kept for reference.
+
 Website kit for **Anduril**, an independent consultancy for digital transformation, CRM, data and custom software. The live site is built in Squarespace;
 this repository holds the design preview and everything you paste into Squarespace to reproduce it.
 
 ```
+site/                     Standalone Three.js site (Vite): see site/README.md
+netlify.toml              Netlify build settings for site/
 preview/index.html        Full design preview (open in a browser). Squarespace target, not a deployable site.
 squarespace/
   01-SETUP-GUIDE.md       Step-by-step: plan, palette, fonts, header, pages, form, footer, launch checklist
