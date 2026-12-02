@@ -18,6 +18,8 @@
 //     'Not sure yet', which the markers draw as a ring). Only this path triggers the Sheet 10 waypoint.
 //   · Anything else (non-2xx, network error): 'That did not go through. Please write to <EMAIL>.'; the form stays
 //     editable.
+//   · Preview builds (FORM_PREVIEW, config.js): no request is made; the success path runs with STATUS_PREVIEW, which
+//     says nothing was sent, so a review copy still shows the read-only form and the Sheet 10 waypoint.
 //   · No answer within timeoutMs (20 s): the request is aborted and treated as an error, so a stalled POST never
 //     leaves 'Sending…' up with resubmission blocked (review perf-08). The limit is generous because an abort cannot
 //     cancel a post the server already received: a slow success retried too soon would arrive twice.
@@ -38,10 +40,10 @@
 //   contact.destroy();
 //
 // Options: { store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl = window.fetch, timeoutMs = 20000, scrollTo?,
-//   onLayoutChange?, onSuccess? }. fetchImpl receives an AbortSignal in its options (`signal`).
+//   onLayoutChange?, onSuccess?, preview = FORM_PREVIEW }. fetchImpl receives an AbortSignal in its options (`signal`).
 // Store fields written: contact { valid[5], done, symbol } (mutated in place, then store.touch('contact')).
 
-import { FORM_ENDPOINT, EMAIL } from '../config.js';
+import { FORM_ENDPOINT, FORM_PREVIEW, EMAIL } from '../config.js';
 
 const FIELDS = [
   { id: 'f-name', message: 'Please enter your name.' },
@@ -57,6 +59,7 @@ const SEND_TIMEOUT_MS = 20000;   // abort a POST with no answer after this long 
 export const STATUS_SENDING = 'Sending…';
 export const STATUS_SUCCESS = 'Thank you. A consultant will reply within one business day.';
 export const statusError = (email = EMAIL) => `That did not go through. Please write to ${email}.`;
+export const STATUS_PREVIEW = 'Preview only: nothing was sent. On the live site, the thank-you appears here.';
 
 /**
  * Is this form control valid for the route legs?
@@ -85,6 +88,7 @@ export function fieldValid(el) {
  */
 export function initContact({
   store, endpoint = FORM_ENDPOINT, email = EMAIL, fetchImpl, timeoutMs = SEND_TIMEOUT_MS, scrollTo, onLayoutChange, onSuccess,
+  preview = FORM_PREVIEW,
 } = {}) {
   const form = /** @type {HTMLFormElement|null} */ (document.getElementById('survey-form'));
   if (!form) return { get sending() { return false; }, destroy() {} };
@@ -185,33 +189,38 @@ export function initContact({
     const body = new URLSearchParams();
     for (const [k, v] of new FormData(form)) body.append(k, typeof v === 'string' ? v : v.name);
     if (!body.has('form-name')) body.set('form-name', form.getAttribute('name') || 'survey');
-    setSending(true);
-    setStatus(STATUS_SENDING);
     let ok = false;
-    // A POST that never answers is aborted after timeoutMs; the abort lands in the catch as an error, which shows the
-    // error line and re-enables the button through setSending(false) below.
-    const tctl = new AbortController();
-    inflight = tctl;
-    const timer = setTimeout(() => tctl.abort(), timeoutMs);
-    try {
-      const res = await doFetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-        signal: tctl.signal,
-      });
-      ok = !!res && res.ok === true;
-    } catch (err) {
-      ok = false;
-    } finally {
-      clearTimeout(timer);
-      if (inflight === tctl) inflight = null;
+    if (preview) {
+      // Preview build (FORM_PREVIEW): no request at all; the success path below runs with the preview line.
+      ok = true;
+    } else {
+      setSending(true);
+      setStatus(STATUS_SENDING);
+      // A POST that never answers is aborted after timeoutMs; the abort lands in the catch as an error, which shows the
+      // error line and re-enables the button through setSending(false) below.
+      const tctl = new AbortController();
+      inflight = tctl;
+      const timer = setTimeout(() => tctl.abort(), timeoutMs);
+      try {
+        const res = await doFetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString(),
+          signal: tctl.signal,
+        });
+        ok = !!res && res.ok === true;
+      } catch (err) {
+        ok = false;
+      } finally {
+        clearTimeout(timer);
+        if (inflight === tctl) inflight = null;
+      }
+      if (ac.signal.aborted) return;
+      setSending(false);
     }
-    if (ac.signal.aborted) return;
-    setSending(false);
     if (ok) {
       sent = true;
-      setStatus(STATUS_SUCCESS);
+      setStatus(preview ? STATUS_PREVIEW : STATUS_SUCCESS);
       lock();
       const focusValue = fields[3].el ? fields[3].el.value : '';
       const symbol = Math.max(0, FOCUS_VALUES.indexOf(focusValue));

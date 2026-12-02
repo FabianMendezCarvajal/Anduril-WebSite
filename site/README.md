@@ -23,6 +23,9 @@ npm run preview    # serve the build
 
 Node 20.19+ or 22.12+ (Vite 8).
 
+For a review copy on a host with no form handling, build with `VITE_FORM_PREVIEW=1 npm run build`: the form then
+sends nothing and says so, and the rest of the site behaves as live.
+
 ## Deploy
 
 The build is a plain static folder (`site/dist`, relative paths) that runs on any static host.

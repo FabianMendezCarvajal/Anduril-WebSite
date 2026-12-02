@@ -10,6 +10,12 @@ export const STUDIO = null;
 /** Where the survey form posts (Netlify Forms by default: the site root). See spec 3.13. */
 export const FORM_ENDPOINT = '/';
 
+/**
+ * Preview builds only (`VITE_FORM_PREVIEW=1 npm run build`): the form sends nothing, says so, and still plays the
+ * Sheet 10 finale, for review copies hosted where no form handler exists. Leave unset for the live site.
+ */
+export const FORM_PREVIEW = import.meta.env?.VITE_FORM_PREVIEW === '1';
+
 /** The public contact address shown in 09 and in the form's error line. */
 export const EMAIL = 'hello@your-domain.com';
 
