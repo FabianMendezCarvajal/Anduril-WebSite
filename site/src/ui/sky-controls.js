@@ -27,9 +27,11 @@
 // The live time on the sky (spec 4 #2): every turn by the visitor (a claimed drag move, the slider, PageUp / PageDown,
 // ±1 h, Now; never the 30 s tick or a change of place) edits store.skyTurn in place and touches it: seq + 1, text
 // '+3 H · 05:00 · SUN −12°' (formatOffset, or NOW; observer.localTime(), the local time the caption gives; the Sun's
-// altitude in whole degrees, true minus) and x, the pointer's viewport x during a drag, else -1. The director turns it
-// into one projected, aria-hidden label near the horizon that fades out 1.2 s after the last turn (core/director.js).
-// The caption and #sky-announce stay the accessible readout.
+// altitude in whole degrees, true minus) and x, the pointer's viewport x during a drag, else -1; holding is true from a
+// drag's first turn until its pointer is released (edited in place, no touch: the director reads it every frame). The
+// director turns it into one projected, aria-hidden label near the horizon that stays while the drag is held and fades
+// out 1.2 s after the last turn or the release (core/director.js). The caption and #sky-announce stay the accessible
+// readout.
 // Escape inside the open panel closes it and returns focus to its summary.
 // The drag hint (p.sky-hint, "Drag the sky · turn the hours", review art-11): the first time the visitor turns the sky
 // (a claimed drag, the slider, ±1 h or Now) this module adds html.sky-hint-used, which fades the hint out, and stores
@@ -56,7 +58,9 @@
 //   header's foot (or of the readout tab below it on medium), the panel gets .is-tucked (an IntersectionObserver, the
 //   line re-measured on resize) and CSS fades it out, so it never peeks out sliced below the header (review: station
 //   01b at 1440 × 900). Opacity only: it stays in the tab order and the accessibility tree, and shows while it holds
-//   focus. The 2D fallback, where the panel sits in the page flow, ignores the class.
+//   keyboard focus (:focus-visible; a summary or chip left focused by a click or a tap does not keep it up). The 2D
+//   fallbacks tuck it too where it stays at the hero's foot (wide); where fallback.css puts it in the page flow (medium
+//   and narrow) it scrolls under the header like the copy and CSS ignores the class.
 //
 // Signature (wired by main.js):
 //   import { initSkyControls, computeNamedStars } from './ui/sky-controls.js';
@@ -209,15 +213,24 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
   const offObserver = observer.onChange((sky, reason) => sync(reason));
 
   // --- the live time on the sky (spec 4 #2) ---------------------------------------------------------------------------
-  /** The visitor turned the sky: store.skyTurn (edited in place) gets the label text and the pointer's x (-1: none). */
-  function turned(x) {
+  /**
+   * The visitor turned the sky: store.skyTurn (edited in place) gets the label text, the pointer's x (-1: none) and
+   * whether a drag holds it.
+   */
+  function turned(x, holding = false) {
     const t = store ? store.get().skyTurn : null;
     if (!t) return;
     const sky = observer.get(), alt = Math.round(sky.sun.alt * R2D);
     t.text = `${(formatOffset(sky.offsetHours) || 'Now').toUpperCase()} · ${observer.localTime()} · SUN ${alt < 0 ? '−' : ''}${Math.abs(alt)}°`;
     t.x = x;
+    t.holding = holding;
     t.seq++;
     store.touch('skyTurn');
+  }
+  /** The drag that turned the sky was released: the label's hold starts now (no touch; the director polls it). */
+  function released() {
+    const t = store ? store.get().skyTurn : null;
+    if (t) t.holding = false;
   }
 
   // --- the drag hint: gone after the first turn of the sky in this session ----------------------------------------------
@@ -520,11 +533,11 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       }
       e.preventDefault();
       observer.setOffsetHours(g.off + (e.clientX - g.x) * DRAG_HOURS_PER_PX);
-      turned(e.clientX);
+      turned(e.clientX, true);
     }, on);
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return;
-      if (g.claimed) announceSoon();
+      if (g.claimed) { announceSoon(); released(); }
       // A tap on the sky (no drag, no scroll) closes an open bottom sheet.
       const tap = !g.claimed && e.type === 'pointerup'
         && Math.abs(e.clientX - g.x) < CLAIM_PX && Math.abs(e.clientY - g.y) < CLAIM_PX;
@@ -549,6 +562,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     destroy() {
       destroyed = true;
       ac.abort();
+      released();
       offObserver();
       clearTimeout(annTimer);
       cancelAnimationFrame(annRaf);

@@ -14,6 +14,10 @@
 //      world/terrain.js and bakes the base height field in an idle callback while the world chunk downloads.
 //   5. createWorld compiles every shader before its first frame; the first rendered frame adds html.world-ready, so
 //      the canvas fades in over 400 ms above the CSS poster, and the first-load intro (once per session) starts.
+// A context loss outlives the world that saw it: this module watches the canvas's context itself (and keeps it
+// restorable: preventDefault on webglcontextlost), so a world is never built on a lost context. When the Plain map is
+// switched off again during a loss, html.world-lost (the 2D figures) stays up and the world boots on
+// webglcontextrestored. disposeWorld clears world-lost (the disposed world no longer listens for the restore).
 // The loop (spec 7.8) runs on core/ticker.js, one requestAnimationFrame loop with gsap.ticker's clock (it replaced GSAP,
 // review perf-06): scroll → director → header → method legs → world → star tags → rose → figure pointer.
 // It does nothing while the page is hidden, and the world renders only frames whose state changed. Ticks that render
@@ -240,6 +244,9 @@ document.addEventListener('visibilitychange', () => {
 
 // --- 6. The world (lazy, spec 5.3) -------------------------------------------------------------------------------------
 let booting = false;
+// The canvas's context, watched here because it outlives each world (review: the Plain map switched on and off during
+// a context loss built a world on the lost context, which failed with a console error and left the page 2D).
+let canvasLost = false, bootOnRestore = false;
 
 function setProjectors(w) {
   tags.setProjector(w ? w.projectNamedStars : null);
@@ -250,6 +257,8 @@ function setProjectors(w) {
 
 function disposeWorld() {
   html.classList.remove('intro-planned');   // the poster's rule returns whenever the 3D goes
+  html.classList.remove('world-lost');      // no world waits for a restore now (the fallback classes show the 2D)
+  bootOnRestore = false;
   if (!world) return;
   setProjectors(null);
   world.dispose();
@@ -262,8 +271,25 @@ function disposeWorld() {
 
 const blocked = () => html.classList.contains('no-webgl') || html.classList.contains('plain-map') || !canvas;
 
+if (canvas) {
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvasLost = true; }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    canvasLost = false;
+    if (!bootOnRestore) return;
+    bootOnRestore = false;
+    html.classList.remove('world-lost');
+    bootWorld();
+  }, false);
+}
+/** The context is lost: show the 2D figures (as during any loss) and boot once it is restored. */
+function bootAfterRestore() {
+  bootOnRestore = true;
+  html.classList.add('world-lost');
+}
+
 async function bootWorld() {
   if (world || booting || blocked()) return;
+  if (canvasLost) { bootAfterRestore(); return; }
   booting = true;
   // Bake the base height field in its own idle callback while the world chunk downloads, so ground.js's
   // getField('base') inside createWorld is a cache hit instead of the largest slice of the boot long task. Placed after
@@ -273,6 +299,7 @@ async function bootWorld() {
   try {
     const { createWorld } = await import('./world/index.js');
     if (blocked()) return;
+    if (canvasLost) { bootAfterRestore(); return; }
     const w = await createWorld({
       canvas,
       labelsEl,

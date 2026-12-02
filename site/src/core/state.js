@@ -31,9 +31,10 @@ import { SURVEY_EXAMPLE } from '../world/layout.js';
  * @property {number} skyPanelSx       wide: the look-point fraction beside the open card, else 0 (core/director.js)
  * @property {number} skyPanelTop      narrow: the open bottom sheet's top edge in viewport CSS px, else 0
  * @property {number} skyPanelLeft     wide and medium: the open card's left edge in viewport CSS px, else 0
- * @property {{ seq: number, text: string, x: number }} skyTurn   the visitor turned the sky (ui/sky-controls.js,
- *           edited in place + touch): seq counts the turns, text is the live time label ('+3 H · 05:00 · SUN −12°'),
- *           x the pointer's viewport x during a drag, or -1 for the slider and the buttons (core/director.js)
+ * @property {{ seq: number, text: string, x: number, holding: boolean }} skyTurn   the visitor turned the sky
+ *           (ui/sky-controls.js, edited in place + touch): seq counts the turns, text is the live time label
+ *           ('+3 H · 05:00 · SUN −12°'), x the pointer's viewport x during a drag, or -1 for the slider and the buttons;
+ *           holding is true while a drag that turned it is held (cleared in place on release; core/director.js)
  * @property {boolean} plainMap        the 3D sky is turned off
  */
 
@@ -58,7 +59,7 @@ export function defaultState() {
     skyPanelSx: 0,
     skyPanelTop: 0,
     skyPanelLeft: 0,
-    skyTurn: { seq: 0, text: '', x: -1 },
+    skyTurn: { seq: 0, text: '', x: -1, holding: false },
     plainMap: false,
   };
 }

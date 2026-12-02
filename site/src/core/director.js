@@ -25,10 +25,17 @@
 // (index 0, w < 0.5): during a drag at the pointer's x (a pinned x on the horizon line), hanging toward the look point,
 // i.e. into the open band and away from an open card; for the slider and the buttons over the look point where the sky
 // is open beside the card (wide) or above the narrow sheet, else hanging left from just beside the open card
-// (store.skyPanelLeft, medium). It is ink, never gilt; under a calm rect it drops just below the horizon (labels.js
-// calmAlt), and hides when both spots are; the cardinal E yields to it. It holds 1.2 s after the last turn, then gets
-// .is-fading (CSS fades it) and is hidden 0.4 s later: two rendered frames, nothing in between. Reduced motion: hidden
-// at 1.2 s, no fade.
+// (store.skyPanelLeft, medium). It always stays inside the free band, the viewport less the open card (labels.js
+// slide, maxX = store.skyPanelLeft − 12 px): when the side it hangs to does not fit it hangs to the other, and when
+// neither fits (a drag ending mid-screen on a phone) it is centred on the pointer and slid along the horizon until it
+// fits, with a tick at the pointer's x (review round 2). It is ink, never gilt; under a calm rect, or within 8 px of one
+// (calmPad: on a phone it would otherwise read as a third line of the sky note), it drops just below the horizon
+// (labels.js calmAlt), and hides when both spots are; the cardinal E yields to it. It holds while a drag is held
+// (store.skyTurn.holding) and 1.2 s after the last turn or the drag's release, then gets .is-fading (CSS fades it) and is
+// hidden 0.4 s later: two rendered frames, nothing in between. Reduced motion: hidden at 1.2 s, no fade.
+// The 07 hill label stands centred over the hill's far ring; where that box meets a calm rect (the lede at 1024 × 768,
+// whatever pointed the hill: the figure, its row or the keyboard) it hangs right of its anchor instead (labels.js
+// calmAlt), and hides when that is calm too.
 // No three.js import and no allocation per frame (label texts are cached strings, rebuilt only when their value
 // changes).
 
@@ -54,6 +61,8 @@ const SHEET_SY_MIN = 0.12;        // 01 narrow: the lowest look-point fraction t
 const TURN_HOLD_S = 1.2;          // 01 the live time label holds this long after the last turn of the sky
 const TURN_FADE_S = 0.4;          // then fades (CSS, components.css .world-label.is-fading) and is hidden after this
 const TURN_CARD_GAP = 12;         // 01 CSS px between that label and the open card's left edge
+const TURN_CALM_PAD = 8;          // 01 that label keeps this far from a calm rect (the sky note), CSS px
+const HILL_ALT_DX = 6;            // 07 the hill label, hung right of its anchor under a calm rect, starts this far right
 
 /** Projected label texts (DM Mono, uppercase; components.css .world-label). */
 const SERVICE_LABEL = ['TRANSFORMATION', 'CRM', 'DATA & ANALYTICS', 'CUSTOM', 'INTEGRATIONS', 'MANAGED SERVICES'];
@@ -127,17 +136,21 @@ export function createDirector({ store, rig }) {
   const L = LAYOUT;
   const labelService = { id: 'service', text: '', world: [0, 0.02, 0], offset: [0, -14], align: [0.5, 1], visible: false };
   const labelWaypoints = WAYPOINT_LABEL.map((text, k) => ({ id: `wp${k}`, text, world: [0, L.INSTRUMENT_Y, 0], visible: false, signed: false }));
-  const labelHill = { id: 'hill', text: '', world: [0, 0, 0], align: [0.5, 1], visible: false };
+  const labelHill = {
+    id: 'hill', text: '', world: [0, 0, 0], align: [0.5, 1], visible: false,
+    calmHide: true, calmAlt: { offset: [HILL_ALT_DX, 0], align: [0, 1] },
+  };
   const labelSheet10 = { id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false };
   // The cardinal letter over the horizon mark the view faces: E in the hero, W at 09, where the long gilt point and its
   // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal). It
   // gives way under a calm rect (labels.js calmHide): the hero's sky note at medium widths, the buttons on landscape phones;
   // and it yields to the live time label (labels.js yields), which comes before it.
   const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, calmHide: true, yields: true, visible: false };
-  // The live time while the visitor turns the sky (spec 4 #2): above the horizon, or just below it under a calm rect.
+  // The live time while the visitor turns the sky (spec 4 #2): above the horizon, or just below it near a calm rect,
+  // kept inside the free band (slide, maxX).
   const labelTurn = {
-    id: 'turn', text: '', dir: DIR_E, x: NaN, offset: [0, -6], align: [0, 1], className: 'is-turn',
-    calmHide: true, calmAlt: { offset: [0, 8], align: [0, 0] }, visible: false,
+    id: 'turn', text: '', dir: DIR_E, x: NaN, offset: [0, -6], align: [0, 1], className: 'is-turn', slide: true, maxX: NaN,
+    calmHide: true, calmAlt: { offset: [0, 8], align: [0, 0] }, calmPad: TURN_CALM_PAD, visible: false,
   };
   let turnSeq = 0, turnAt = -Infinity;
   f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10, labelTurn, labelCardinal];
@@ -442,7 +455,9 @@ export function createDirector({ store, rig }) {
       labelTurn.x = x;
       labelTurn.align[0] = ax;
       labelTurn.calmAlt.align[0] = ax;
+      labelTurn.maxX = st.skyPanelLeft > 0 ? st.skyPanelLeft - TURN_CARD_GAP : NaN;
     }
+    if (turnSt && turnSt.holding) turnAt = t;            // a held drag keeps it up; the hold counts from the release
     const turnAge = t - turnAt;
     labelTurn.visible = idx === 0 && w < 0.5 && turnAge < TURN_HOLD_S + (reduced ? 0 : TURN_FADE_S);
     labelTurn.className = labelTurn.visible && turnAge >= TURN_HOLD_S ? 'is-turn is-fading' : 'is-turn';

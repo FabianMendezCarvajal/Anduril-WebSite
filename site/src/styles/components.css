@@ -414,10 +414,13 @@
 /* The sky panel: a <details> that opens upward as an opaque vellum card. */
 /* Tucked (ui/sky-controls.js .is-tucked): when the hero scrolls out and the panel at its foot reaches the header, it
    fades out instead of peeking out sliced below the header (review: station 01b at 1440 × 900). Opacity only, so it
-   stays in the tab order and the accessibility tree; focus shows it again (and scrolls it clear of the header). The
-   2D fallback keeps its panel in the page flow and ignores the class. */
+   stays in the tab order and the accessibility tree; keyboard focus inside it (:focus-visible) shows it again (and
+   scrolls it clear of the header). A mouse click or a tap leaves focus on the summary or a chip without
+   :focus-visible, so a panel used with the pointer still tucks (round 2). This holds in the 2D fallbacks too wherever
+   the panel stays at the hero's foot (wide); where fallback.css puts it in the page flow (medium and narrow), it
+   scrolls under the header like the copy and ignores the class. */
 .sky-panel { transition: opacity .3s var(--ease); }
-:root:not(.no-webgl):not(.plain-map):not(.no-js) .sky-panel.is-tucked:not(:focus-within) {
+.sky-panel.is-tucked:not(:has(:focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }
@@ -1713,6 +1716,25 @@
 }
 .world-label.has-leader.is-leader-up::before { top: auto; bottom: 100%; }
 .world-label.has-leader.is-flip::before { left: auto; right: -1px; }
+/* A label slid along its line to stay inside the free band (world/labels.js slide: the live time label beside a
+   pointer in the middle of a phone, or between the pointer and an open card) and a star tag in a centred spot
+   (ui/star-tags.js): no side rule, which would mark the wrong point. A short tick at the anchor's x runs from the box
+   to the anchor instead (below the box, or above it with .is-tick-up): --anchor-dx from the label's centre, --anchor-x
+   from the tag's left edge. */
+.world-label.is-slid,
+.star-tag.is-slid { border-left: 0; border-right: 0; padding-inline: 8px; }
+.world-label.is-slid::before,
+.star-tag.is-slid::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--anchor-dx, 0px));
+  height: var(--tick, 0px);
+  border-left: 1px solid var(--ink);
+}
+.star-tag.is-slid::before { left: var(--anchor-x, 50%); }
+.world-label.is-slid.is-tick-up::before,
+.star-tag.is-slid.is-tick-up::before { top: auto; bottom: 100%; }
 /* The cardinal letter over the horizon mark (E in the hero, W at 09): a bare ruler letter, no slip and no rule. */
 .world-label.is-cardinal {
   padding: 0 0 2px;

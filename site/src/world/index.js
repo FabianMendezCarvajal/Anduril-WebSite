@@ -21,7 +21,7 @@
 // Labels: when world/labels.js exists and a labelsEl is given, createWorld calls createLabels(ctx, labelsEl) and then
 // labels.update(f) on every rendered frame, after the camera is applied; the labels module reads f.labels itself
 // (ctx.projectPoint / ctx.projectDir project its anchors). A change in f.labels (id, text, visible, anchor, offset,
-// pinned x, align, className) makes the frame dirty.
+// pinned x, align, className, maxX) makes the frame dirty.
 //
 // Shared uniforms: every material whose shader includes COMMON (glsl/common.js) spreads all of ctx.u. This file writes
 // them on each rendered frame (uRes, uDpr, uNight, uNightSpread, uCalm, uPineRect (inset 24 CSS px), the feathers,
@@ -445,9 +445,10 @@ export async function createWorld(opts) {
       const l = labs[i];
       str(l.id); str(l.text); num(l.visible); vec3(l.world); vec3(l.dir);
       num(l.offset ? l.offset[0] : 0); num(l.offset ? l.offset[1] : 0);
-      // The pinned x, the alignment and the classes (the live time label moves with the pointer, and its fade is a
-      // class: CSS fades it, so its fade costs two rendered frames, spec 4 #2).
-      num(l.x); num(l.align ? l.align[0] : 0); num(l.align ? l.align[1] : 1); str(l.className || '');
+      // The pinned x, the alignment, the classes and the free band's right bound (the live time label moves with the
+      // pointer, slides clear of an open card, and its fade is a class: CSS fades it, so its fade costs two rendered
+      // frames, spec 4 #2).
+      num(l.x); num(l.align ? l.align[0] : 0); num(l.align ? l.align[1] : 1); str(l.className || ''); num(l.maxX);
     }
     return changed;
   }

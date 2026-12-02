@@ -223,6 +223,8 @@
   :root:is(.no-webgl, .plain-map, .no-js) .sky-note { grid-row: auto; align-self: auto; margin-bottom: 0; padding-top: 0; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { margin-top: 16px; justify-self: start; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel-body { left: 0; right: auto; }
+  /* In the page flow the panel scrolls under the header like the copy: it never tucks (components.css .is-tucked). */
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel.is-tucked { opacity: 1; pointer-events: auto; }
 }
 
 /* Narrow fallback: plates stay collapsed, sections get ordinary space. */

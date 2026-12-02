@@ -12,8 +12,8 @@
 // size; default [0, 1] = bottom-left, so the label's left rule rises from the anchor; ax 1 hangs the label to the left,
 // its rule on the right edge: class is-flip), flip (default true), width / height (CSS px hints for the edge flip),
 // x (viewport CSS px: pins the anchor's x, while world / dir still give its y and visibility; with a horizontal dir that
-// is a point on the horizon line, which is level on screen because the camera never rolls), calmHide and calmAlt
-// (below), and yields (below).
+// is a point on the horizon line, which is level on screen because the camera never rolls), slide and maxX (below),
+// calmHide, calmAlt and calmPad (below), and yields (below).
 // set(id, spec) / hide(id) add or remove labels outside the FrameState (they are drawn after f.labels and request a
 // frame through ctx.invalidate()).
 //
@@ -25,6 +25,12 @@
 // mirrored); one that then hangs to the left of its anchor gets the class is-flip. Its size is estimated from the text
 // length in the .world-label type (DM Mono 10.5 px, .14em tracking), or given as spec.width, so no layout is read;
 // flip: false turns this off.
+// Sliding (spec 4 #2, round 2): a spec with slide: true is kept inside the free band [8 px, min(viewport width − 8 px,
+// maxX)] (maxX: viewport CSS px, e.g. just left of an open card) instead of the edge flip: it hangs to the side its align
+// asks for when that side fits, else to the other side, and when neither fits (a 250 px label beside a pointer in the
+// middle of a phone) it is centred on its anchor and slid along its line until it fits. A slid label (class is-slid)
+// has no side rule, since that would mark the wrong point: a short tick at the anchor's x runs from its box to the
+// anchor's y instead (--anchor-dx from the box's centre, --tick, is-tick-up when it rises from the box's top).
 // Collisions (review resp-02): labels are placed in candidate order (the FrameState's first). When a label's estimated
 // box overlaps one placed before it, one of the two moves up so its foot sits 2 px above the other's head (below it
 // instead when that would leave the viewport): the new label, unless its rule (the edge at its anchor) runs through the
@@ -40,7 +46,10 @@
 // otherwise lands on the end of the hero's sky note, and on landscape phones between the hero's buttons. With calmAlt:
 // { offset, align } such a label first tries that second placement (e.g. below the horizon instead of above it) and is
 // hidden only when both lie under a calm rect: the live time label of "Turn the sky" (spec 4 #2) uses it, where the
-// hero's sky note sits just above the horizon.
+// hero's sky note sits just above the horizon, and so does the 07 hill label (it hangs right of its anchor instead of
+// centred over it, review round 2: at 1024 × 768 the centred label of hills 0 and 1 printed over the lede). calmPad
+// (CSS px) makes a calm rect count from that far around it: the time label keeps 8 px from the sky note, so on a phone
+// it never reads as a third line of the note.
 // Yielding (spec 4 #2): a spec with yields: true gives way to the labels placed before it: while its box overlaps one of
 // them it is hidden (its element given back) instead of either label moving. The cardinal E yields to the live time
 // label, which comes before it in f.labels and takes the horizon while the visitor turns the sky.
@@ -65,6 +74,9 @@ const STACK_GAP = 2;
 const STACK_TRIES = 4;
 
 const BASE_CLASS = 'world-label';
+
+/** Does a box from `left`, `w` wide, lie inside [lo, hi]? */
+const inBand = (left, w, lo, hi) => left >= lo && left + w <= hi;
 
 /**
  * Create the label layer.
@@ -99,6 +111,10 @@ export function createLabels(ctx, el) {
    * @property {boolean} flipped     hangs to the left of its anchor (class is-flip)
    * @property {number} lead        leader length written to --leader (0: none)
    * @property {boolean} leadUp      the leader rises from the box's top (the label moved below its anchor)
+   * @property {boolean} slid        centred and slid along its line (class is-slid: a tick at the anchor, no rule)
+   * @property {number} tick        that tick's length (--tick), CSS px
+   * @property {boolean} tickUp      the tick rises from the box's top
+   * @property {number} adx         the anchor's x from the box's centre (--anchor-dx), CSS px
    */
   /** @type {Slot[]} */
   const slots = [];
@@ -116,6 +132,7 @@ export function createLabels(ctx, el) {
   const plX = new Float64Array(MAX_VISIBLE), plY = new Float64Array(MAX_VISIBLE);
   const plAx = new Float64Array(MAX_VISIBLE), plAy = new Float64Array(MAX_VISIBLE);
   const plFlip = new Uint8Array(MAX_VISIBLE);
+  const plSlid = new Uint8Array(MAX_VISIBLE);   // centred and slid inside the free band (slide: true)
   const boxL = new Float64Array(MAX_VISIBLE), boxT = new Float64Array(MAX_VISIBLE);
   const boxW = new Float64Array(MAX_VISIBLE), boxH = new Float64Array(MAX_VISIBLE);
   const plY0 = new Float64Array(MAX_VISIBLE);   // the anchor point's y before any stacking move (the leader's end)
@@ -139,6 +156,7 @@ export function createLabels(ctx, el) {
     const slot = {
       el: e, id: null, text: '', x: NaN, y: NaN, ax: 0, ay: 1, shown: false, used: 0,
       signed: false, gilt: false, extra: '', flipped: false, lead: 0, leadUp: false,
+      slid: false, tick: 0, tickUp: false, adx: 0,
     };
     slots.push(slot);
     return slot;
@@ -180,7 +198,7 @@ export function createLabels(ctx, el) {
 
   /**
    * Place candidate k: offset and alignment (the spec's, or those of `alt`, its calmAlt), mirrored away from a viewport
-   * edge the label would cross, and its estimated box (no layout read).
+   * edge the label would cross (or, with slide, kept inside the free band), and its estimated box (no layout read).
    */
   function place(k, alt) {
     const spec = candSpec[k];
@@ -189,15 +207,24 @@ export function createLabels(ctx, el) {
     let dx = o ? +o[0] || 0 : 0, dy = o ? +o[1] || 0 : 0;
     const bw = spec.width > 0 ? spec.width : String(spec.text).length * CHAR_PX + PAD_PX;
     const bh = spec.height > 0 ? spec.height : LINE_PX;
+    const vw = ctx.view.w, vh = ctx.view.h, ox = candX[k];
     if (spec.flip !== false) {
-      const vw = ctx.view.w, vh = ctx.view.h;
-      const left = candX[k] + dx - ax * bw, top = candY[k] + dy - ay * bh;
-      if ((left + bw > vw - EDGE_PX && ax < 0.5) || (left < EDGE_PX && ax > 0.5)) { ax = 1 - ax; dx = -dx; }
+      const left = ox + dx - ax * bw, top = candY[k] + dy - ay * bh;
+      if (!spec.slide && ((left + bw > vw - EDGE_PX && ax < 0.5) || (left < EDGE_PX && ax > 0.5))) { ax = 1 - ax; dx = -dx; }
       if ((top < EDGE_PX && ay > 0.5) || (top + bh > vh - EDGE_PX && ay < 0.5)) { ay = 1 - ay; dy = -dy; }
     }
-    const x = candX[k] + dx, y = candY[k] + dy;
+    let slid = 0;
+    if (spec.slide) {
+      // The free band: the viewport less its edges, and less whatever lies right of maxX (an open card).
+      const lo = EDGE_PX, mx = spec.maxX, hi = mx > 0 && mx < vw - EDGE_PX ? mx : vw - EDGE_PX;
+      if (!inBand(ox + dx - ax * bw, bw, lo, hi)) {
+        if (ax !== 0.5 && inBand(ox - dx - (1 - ax) * bw, bw, lo, hi)) { ax = 1 - ax; dx = -dx; }
+        else { ax = 0.5; dx = Math.max(lo + bw / 2, Math.min(hi - bw / 2, ox)) - ox; slid = 1; }
+      }
+    }
+    const x = ox + dx, y = candY[k] + dy;
     // is-flip: the label hangs to the left of its anchor (edge-flipped, or aligned so), its rule on the right edge.
-    plX[k] = x; plY[k] = y; plY0[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = ax > 0.5 ? 1 : 0;
+    plX[k] = x; plY[k] = y; plY0[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = ax > 0.5 ? 1 : 0; plSlid[k] = slid;
     boxL[k] = x - ax * bw; boxT[k] = y - ay * bh; boxW[k] = bw; boxH[k] = bh;
   }
 
@@ -246,11 +273,11 @@ export function createLabels(ctx, el) {
     }
   }
 
-  /** Does candidate k's estimated box overlap one of the frame's calm rects (viewport CSS px)? */
-  function underCalm(f, k) {
+  /** Does candidate k's estimated box overlap (or come within pad CSS px of) one of the frame's calm rects? */
+  function underCalm(f, k, pad) {
     const rects = f && f.calm;
     if (!rects) return false;
-    const l = boxL[k], t = boxT[k], r = l + boxW[k], b = t + boxH[k];
+    const l = boxL[k] - pad, t = boxT[k] - pad, r = boxL[k] + boxW[k] + pad, b = boxT[k] + boxH[k] + pad;
     for (let i = 0; i < rects.length; i++) {
       const q = rects[i];
       if (q && q.x1 > q.x0 && l < q.x1 && q.x0 < r && t < q.y1 && q.y0 < b) return true;
@@ -272,21 +299,43 @@ export function createLabels(ctx, el) {
     // Leader: a label moved clear of another keeps its rule running from its box to the anchor's y (labels with their
     // rule at the anchor only: align x 0 or 1).
     let lead = 0, leadUp = false;
+    const top = y - ay * boxH[k], bottom = top + boxH[k];
     if (ax === 0 || ax === 1) {
-      const top = y - ay * boxH[k], bottom = top + boxH[k], ay0 = plY0[k];
+      const ay0 = plY0[k];
       if (ay0 > bottom + 0.5) lead = ay0 - bottom;
       else if (ay0 < top - 0.5) { lead = top - ay0; leadUp = true; }
     }
+    // A slid label: no rule; a tick at the anchor's x, from its box to the anchor's y.
+    const slid = plSlid[k] === 1;
+    let tick = 0, tickUp = false;
+    if (slid) {
+      const y0 = candY[k];
+      if (y0 > bottom + 0.5) tick = y0 - bottom;
+      else if (y0 < top - 0.5) { tick = top - y0; tickUp = true; }
+    }
     if (signed !== slot.signed || gilt !== slot.gilt || extra !== slot.extra || flipped !== slot.flipped
-        || (lead > 0) !== (slot.lead > 0) || leadUp !== slot.leadUp) {
+        || (lead > 0) !== (slot.lead > 0) || leadUp !== slot.leadUp || slid !== slot.slid || tickUp !== slot.tickUp) {
       slot.signed = signed; slot.gilt = gilt; slot.extra = extra; slot.flipped = flipped; slot.leadUp = leadUp;
+      slot.slid = slid; slot.tickUp = tickUp;
       slot.el.className = BASE_CLASS + (signed ? ' is-signed' : '') + (gilt ? ' is-gilt' : '') + (flipped ? ' is-flip' : '')
-        + (lead > 0 ? (leadUp ? ' has-leader is-leader-up' : ' has-leader') : '') + (extra ? ` ${extra}` : '');
+        + (lead > 0 ? (leadUp ? ' has-leader is-leader-up' : ' has-leader') : '')
+        + (slid ? (tickUp ? ' is-slid is-tick-up' : ' is-slid') : '') + (extra ? ` ${extra}` : '');
     }
     if (Math.abs(lead - slot.lead) > MOVE_EPS || (lead === 0) !== (slot.lead === 0)) {
       slot.lead = lead;
       if (lead > 0) slot.el.style.setProperty('--leader', `${lead.toFixed(2)}px`);
       else slot.el.style.removeProperty('--leader');
+    }
+    const adx = slid ? candX[k] - x : 0;
+    if (Math.abs(tick - slot.tick) > MOVE_EPS || Math.abs(adx - slot.adx) > MOVE_EPS || (tick === 0) !== (slot.tick === 0)) {
+      slot.tick = tick; slot.adx = adx;
+      if (slid) {
+        slot.el.style.setProperty('--tick', `${tick.toFixed(2)}px`);
+        slot.el.style.setProperty('--anchor-dx', `${adx.toFixed(2)}px`);
+      } else {
+        slot.el.style.removeProperty('--tick');
+        slot.el.style.removeProperty('--anchor-dx');
+      }
     }
     if (Math.abs(x - slot.x) > MOVE_EPS || Math.abs(y - slot.y) > MOVE_EPS || ax !== slot.ax || ay !== slot.ay || !slot.shown) {
       slot.x = x; slot.y = y; slot.ax = ax; slot.ay = ay;
@@ -337,9 +386,10 @@ export function createLabels(ctx, el) {
       // A calmHide label under a calm rect tries its calmAlt placement; still under one, it gives its element back
       // (hidden below) and is skipped by later unstacks. So does a yielding label that overlaps an earlier one.
       let drop = false;
-      if (spec.calmHide && underCalm(f, c)) {
+      const pad = spec.calmPad > 0 ? spec.calmPad : 0;
+      if (spec.calmHide && underCalm(f, c, pad)) {
         if (spec.calmAlt) place(c, spec.calmAlt);
-        drop = !spec.calmAlt || underCalm(f, c);
+        drop = !spec.calmAlt || underCalm(f, c, pad);
       }
       if (!drop && spec.yields && hitOf(c, c - 1) >= 0) drop = true;
       if (drop) { slots[candSlot[c]].used = 0; candSlot[c] = -1; continue; }
@@ -364,8 +414,8 @@ export function createLabels(ctx, el) {
      * @param {string} id
      * @param {{ text: string, world?: number[], dir?: number[], offset?: number[], visible?: boolean,
      *           signed?: boolean, gilt?: boolean, className?: string, align?: number[], flip?: boolean,
-     *           width?: number, height?: number, x?: number, calmHide?: boolean,
-     *           calmAlt?: { offset?: number[], align?: number[] }, yields?: boolean }} spec
+     *           width?: number, height?: number, x?: number, slide?: boolean, maxX?: number, calmHide?: boolean,
+     *           calmAlt?: { offset?: number[], align?: number[] }, calmPad?: number, yields?: boolean }} spec
      */
     set(id, spec) {
       if (disposed) return;
