@@ -1419,7 +1419,8 @@
   padding: clamp(32px, 4vw, 60px);
   background: var(--pine-panel);
   /* Opaque pine (the panel over local night) on the 48 px edge, where the scene's pine rect (inset 24 px, feathered
-     24 px) let the day sky through as a light bevel (review art-05). It paints under the content, ticks and form. */
+     24 px) let the day sky through as a light bevel (review art-05). It paints under the content, ticks and form. On
+     narrow the whole panel is opaque pine instead (below), as in prefers-contrast and the fallbacks. */
   box-shadow: inset 0 0 0 48px var(--pine-panel-edge);
   color: var(--ink);
 }
@@ -1784,6 +1785,9 @@
   .primary-nav a { font-size: 14px; }
   .header-cta { padding-inline: 14px; }
   .site-header .readout { border-top: 0; }
+  /* The footer's sheet line and switch sit under the legal lines, left-aligned (layout.css): the switch, narrower than
+     the line above it, kept the wide layout's right alignment inside that box and stood indented (round 3). */
+  .footer-end { justify-items: start; }
 }
 /* Under 920 px the six nowrap nav links outgrow their cell and ran under the theme toggle and the CTA (768 × 768:
    'Contact' 66 px under the toggle, its clicks landing on the CTA; review resp-07). The header CTA steps aside there,
@@ -1941,7 +1945,10 @@
 
   .principles { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 
-  .contact-panel { padding: 32px var(--margin) 40px; }
+  /* Edge to edge after its plate (layout.css), the panel is opaque pine, one field: at 94 % its interior, inside the
+     opaque 48 px edge, let the rose's rings and the contours behind it through (and the poster, wherever the canvas
+     was not drawn), a lighter rectangle around the email row (round 3). The scene still paints local night there. */
+  .contact-panel { padding: 32px var(--margin) 40px; background: var(--pine); box-shadow: none; }
   .contact-panel::before { display: none; }
   .contact-lines > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .field-row { grid-template-columns: minmax(0, 1fr); }

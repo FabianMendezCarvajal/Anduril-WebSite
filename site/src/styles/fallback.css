@@ -64,9 +64,11 @@
 :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto { padding-block: clamp(96px, 10vw, 144px); }
 
 /* Pine panels are fully opaque on paper (also when the WebGL context is lost: without the scene's local night the
-   94 % pine showed the paper through, around the opaque edge shadows of layout.css and components.css). */
+   94 % pine showed the paper through, around the opaque edge shadows of layout.css and components.css). The edge
+   shadows go too: they carry the colour of the translucent pine over local night, one to three levels off the opaque
+   pine, so they framed 09 as a lighter rectangle and banded the top and bottom of 06 (round 3). */
 :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .sheet--pine,
-:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .contact-panel { background: var(--pine); }
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .contact-panel { background: var(--pine); box-shadow: none; }
 :root:is(.no-webgl, .plain-map, .no-js) .sheet--pine::before { border-top-color: var(--pine-rule); }
 
 /* The footer's middle band is opaque pine-deep, the SVG rose always shown. */

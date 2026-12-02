@@ -430,7 +430,10 @@ main {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: clamp(20px, 3vw, 48px);
 }
-.footer-legal-inner { padding-block: 32px calc(40px + env(safe-area-inset-bottom, 0px)); row-gap: 24px; align-items: end; }
+/* The bottom padding clears the foot mat (body::before, --frame-foot) as well, so at the end of the page the switch keeps
+   40 px of pine above the paper band on wide and medium, as before the mat (round 3: 17 px were left); --frame-foot is
+   0 in the narrow layout, which keeps its 40 px. */
+.footer-legal-inner { padding-block: 32px calc(40px + var(--frame-foot) + env(safe-area-inset-bottom, 0px)); row-gap: 24px; align-items: end; }
 .legal { grid-column: 1 / 8; }
 .footer-end { grid-column: 8 / -1; justify-self: end; }
 
