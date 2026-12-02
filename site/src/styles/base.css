@@ -12,6 +12,9 @@ html {
   /* Lenis drives smooth scrolling when it is on; native jumps otherwise. */
   scroll-behavior: auto;
   background: var(--paper);
+  /* No browser tap flash (Chrome on Android's blue, off the palette; round 3, review R3AD-08): the controls answer a
+     tap with their own :active, pressed and :focus-visible states. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -69,6 +72,15 @@ button:disabled { cursor: default; }
    the narrow layout, so nothing changes there. Chrome scrolls a focused textarea only until its caret shows, so
    ui/contact.js finishes a Tab onto a form control the nearest way when it is not wholly inside these margins. */
 :where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 8px)); }
+/* Those 8 px fit the 5 px ring (2 px outline, 3 px offset). The two rings drawn 8 px out (10 px in all; components.css:
+   the footer wordmark and the 04 route panels) get 13 px, so they keep the same 3 px of air from the header and the
+   foot mat (round 3, review R3V-04: the wordmark's ring ended 1.8 px into the mat, a route panel's 2 px under the
+   header). The route panels carry ids, so the rule is as specific as [id] and comes after it. */
+.wordmark,
+.route-panel {
+  scroll-margin-top: calc(var(--anchor-offset) + 13px);
+  scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 13px));
+}
 
 /* ---- Typography ---- */
 h1, h2, h3, h4 {

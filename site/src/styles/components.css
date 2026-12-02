@@ -906,6 +906,11 @@
   color: var(--ink-2);
 }
 .bearing-link:hover .bearing-name { text-decoration: underline 1px; text-underline-offset: .2em; }
+/* The link's 44 px box runs 6 px past its line at the bottom (the target size), so the usual 3 px ring offset put the
+   ring on the cap line of the text below, and the italic ran up to its right edge (round 3, review R3AD-07): the ring
+   is drawn just inside the box instead, which gains 6 px each side (the margins keep the layout). */
+.bearing-link { padding-inline: 6px; margin-inline: -6px; }
+.bearing-link:focus-visible { outline-offset: -2px; }
 .bearing-text { margin-top: 4px; font-size: 15.5px; color: var(--ink-2); max-width: 46ch; }
 
 .defs { display: grid; gap: 10px; }
@@ -1703,18 +1708,19 @@
 .world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
 /* The active 04 waypoint's label (core/director.js .is-active: its leg card holds the reading line, or the leg is
    hovered, focused or pointed at in the figure; review AD2-06) answers with its ring, in ink, never gilt: the rule
-   thickens to 1.5 px, the text takes the medium weight (DM Mono 500 keeps the advance, so the box keeps its size) and
-   the slip turns opaque. */
+   thickens to 2 px (1.5 px drew as 1 px at screen scale 1, round 3, review R3AD-05), the text takes the medium weight
+   (DM Mono 500 keeps the advance, so the box keeps its size) and the slip turns opaque. */
 .world-label.is-active {
   color: var(--ink);
   font-weight: 500;
   background: var(--paper);
-  border-left-width: 1.5px;
-  padding-left: 6.5px;
+  border-left-width: 2px;
+  padding-left: 6px;
 }
-.world-label.is-active.is-flip { border-right-width: 1.5px; padding: 3px 6.5px 3px 8px; }
-/* A label moved clear of another (world/labels.js adds .has-leader and --leader) keeps its rule running to its anchor:
-   a leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. Such labels
+.world-label.is-active.is-flip { border-right-width: 2px; padding: 3px 6px 3px 8px; }
+/* A label moved clear of another, or standing off its anchor (world/labels.js adds .has-leader and --leader: the live
+   time label 6 px over the horizon, a waypoint or hill label over its ring), keeps its rule running to its anchor: a
+   leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. Such labels
    paint beneath the others (the slips never overlap), so a leader that must pass a slip on a very small bezel goes
    under it. */
 .world-label.has-leader { z-index: -1; }
@@ -1729,8 +1735,8 @@
 }
 .world-label.has-leader.is-leader-up::before { top: auto; bottom: 100%; }
 .world-label.has-leader.is-flip::before { left: auto; right: -1px; }
-.world-label.is-active.has-leader::before { left: -1.5px; }
-.world-label.is-active.has-leader.is-flip::before { left: auto; right: -1.5px; }
+.world-label.is-active.has-leader::before { left: -2px; }
+.world-label.is-active.has-leader.is-flip::before { left: auto; right: -2px; }
 /* A label slid along its line to stay inside the free band (world/labels.js slide: the live time label beside a
    pointer in the middle of a phone, or between the pointer and an open card), a label centred on its anchor
    (.is-centred: the 03 service label, the 07 hill label, Sheet 10, the live time label over the look point; review

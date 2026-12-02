@@ -36,18 +36,25 @@
 // narrow bottom sheet is open (store.skyPanelTop > 0), the slider and the buttons show no label: the sheet shows the
 // same values live, right below where it would stand (review AD2-09); drags still do.
 // The 03 service label stands on the horizon at its marker's bearing, its foot 6 px above the line (a centred label:
-// labels.js draws a centre tick down to the horizon; review AD2-08), slid inside the viewport on a phone. The 04 waypoint labels stand at r = 6.3 beside
-// their waypoints; under a calm rect (01 SURVEY's anchor inside the copy column on medium widths) one stands right
-// over its ring instead (labels.js calmAlt with its own world point) and hides when that is calm too. The active
-// waypoint's label (method.active: the leg card holding the reading line, or the leg hovered, focused or pointed at in
-// the figure) gets the class is-active (ink, never gilt; review AD2-06).
-// The 07 hill label stands centred 6 px over the far point of the hill's outer ring, its centre tick down to the ring;
-// where that box meets a calm rect (the lede at 1024 × 768, whatever pointed the hill: the figure, its row or the
-// keyboard) it hangs right of its anchor instead (labels.js calmAlt), and hides when that is calm too.
+// labels.js draws a centre tick down to the horizon; review AD2-08), slid inside the free band (labels.js slide: the
+// frame less 8 px, or the page gutter on a phone). The 04 waypoint labels stand at r = 6.3 beside their waypoints.
+// They keep off the calm rects and, on wide and medium, off the whole 04 copy column (labels.js calmRects: its route
+// tabs and leg cards are opaque but not calm; round 3, review R3V-01), and off the other waypoints' rings (labels.js
+// avoid; review R3AD-03). A blocked one hangs to the other side of its anchor (01 SURVEY on a landscape phone), else
+// stands right over its ring (labels.js calmAlt with its own world point, the ring's top; its rule runs down to it),
+// rising clear of a ring it would cover (above 02 CHART's row at 800 × 600), and hides where none of that fits. The
+// active waypoint's label (method.active: the leg card holding the reading line, or the leg hovered, focused or pointed
+// at in the figure) gets the class is-active (ink, never gilt; review AD2-06).
+// The 07 hill label stands centred 6 px over the far point of the hill's outer ring, its centre tick down to the ring,
+// and slides inside the free band where it would run off the screen (the outer hills on a phone; review R3V-02), its
+// tick staying at the ring; where that box meets a calm rect (the lede at 1024 × 768, whatever pointed the hill: the
+// figure, its row or the keyboard) it hangs right of its anchor instead, its rule down to it (labels.js calmAlt), and
+// hides when that is calm too. The Sheet 10 label hides where it would pass under the 09 pine panel during the turn to F
+// (labels.js calmHide with the pine rects; review R3AD-06).
 // No three.js import and no allocation per frame (label texts are cached strings, rebuilt only when their value
 // changes).
 
-import { STATIONS, LAYOUT, SERVICES, sheetBearing } from '../world/layout.js';
+import { STATIONS, LAYOUT, SERVICES, sheetBearing, stationAz } from '../world/layout.js';
 import { createFrameState, copyCam } from './frame.js';
 import { tween, spring, smoothstep, clamp01, easeOutCubic, easeInOutCubic, linear } from './tween.js';
 
@@ -70,9 +77,8 @@ const TURN_HOLD_S = 1.2;          // 01 the live time label holds this long afte
 const TURN_FADE_S = 0.4;          // then fades (CSS, components.css .world-label.is-fading) and is hidden after this
 const TURN_CARD_GAP = 12;         // 01 CSS px between that label and the open card's left edge
 const TURN_CALM_PAD = 8;          // 01 that label keeps this far from a calm rect (the sky note), CSS px
-const HILL_ALT_DX = 6;            // 07 the hill label, hung right of its anchor under a calm rect, starts this far right
 const HILL_TICK = 6;              // 07 the hill label's foot stands this far above the far point of the hill's outer ring
-const WP_ALT_DY = 6;              // 04 a waypoint label at its calmAlt (over its ring) stands this far above the ring
+const WP_ALT_DY = 4;              // 04 a waypoint label at its calmAlt (over its ring) stands this far above the ring's top
 const HORIZON_LIFT = 6;           // 03 the service label's foot stands this far above the horizon (its tick's length)
 
 /** Projected label texts (DM Mono, uppercase; components.css .world-label). */
@@ -148,20 +154,35 @@ export function createDirector({ store, rig }) {
   // The 03 service label stands on the horizon over its marker (the horizon point at the marker's bearing; the markers
   // stand just below the horizon), its foot 6 px above the line and a centre tick down to it (review AD2-08: hung
   // 14 px over the marker, it straddled the horizon rule). On a phone the outer markers' labels would run off the
-  // screen: it slides inside the viewport, its tick staying at the marker's x (labels.js slide).
+  // screen: it slides inside the free band, its tick staying at the marker's x (labels.js slide).
   const labelService = { id: 'service', text: '', dir: [0, 0, -1], offset: [0, -HORIZON_LIFT], align: [0.5, 1], slide: true, visible: false };
-  // The 04 waypoint labels: at r = 6.3 beside their waypoint; where that box meets a calm rect (the anchor of 01 SURVEY
-  // lies inside the copy column on medium widths) the label stands right over its ring instead (calmAlt), and hides
-  // where that is calm too. The active waypoint's label is marked (is-active, ink, never gilt; review AD2-06).
+  // The 04 waypoint labels: at r = 6.3 beside their waypoint. They keep off the copy: the calm rects and, in wide and
+  // medium, the whole 04 copy column (its route tabs and leg cards are opaque but not calm; round 3, review R3V-01:
+  // past the hold 01 SURVEY slid under the leg cards), and off the other waypoints' rings (avoid; review R3AD-03). A
+  // blocked label hangs to the other side of its anchor (01 SURVEY on a landscape phone), else stands right over its
+  // ring (calmAlt: its foot 6 px over the ring's top, its rule down to it), rising clear of a ring it would cover (above
+  // 02 CHART's row on medium widths), and hides where none of that fits (the HTML ledger names it). The active
+  // waypoint's label is marked (is-active, ink, never gilt; review AD2-06).
+  const wpRing = WAYPOINT_LABEL.map(() => [0, L.INSTRUMENT_Y, 0]);
+  const copyColumn = [{ x0: -1e5, y0: -1e5, x1: -1e5, y1: 1e5 }];   // x1 set per frame (empty: x1 <= x0)
   const labelWaypoints = WAYPOINT_LABEL.map((text, k) => ({
     id: `wp${k}`, text, world: [0, L.INSTRUMENT_Y, 0], visible: false, signed: false, className: '',
-    calmHide: true, calmAlt: { world: [0, L.INSTRUMENT_Y, 0], offset: [0, -WP_ALT_DY], align: [0, 1] },
+    calmHide: true, calmRects: copyColumn, avoid: wpRing.filter((_, j) => j !== k),
+    calmAlt: { world: [0, L.INSTRUMENT_Y, 0], offset: [0, -WP_ALT_DY], align: [0, 1] },
   }));
+  // The 07 hill label: centred over the far point of the hill's outer ring; slid inside the free band where it would
+  // run off the screen (the outer hills on a phone; review R3V-02), its tick staying at the ring; under a calm rect it
+  // hangs right of the point instead, its rule down to it (calmAlt).
   const labelHill = {
-    id: 'hill', text: '', world: [0, 0, 0], offset: [0, -HILL_TICK], align: [0.5, 1], visible: false,
-    calmHide: true, calmAlt: { offset: [HILL_ALT_DX, -HILL_TICK], align: [0, 1] },
+    id: 'hill', text: '', world: [0, 0, 0], offset: [0, -HILL_TICK], align: [0.5, 1], slide: true, visible: false,
+    calmHide: true, calmAlt: { offset: [0, -HILL_TICK], align: [0, 1] },
   };
-  const labelSheet10 = { id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false };
+  // The Sheet 10 label hides where it would slide under the 09 pine panel during the turn to F (calmHide with the pine
+  // rects; review R3AD-06).
+  const labelSheet10 = {
+    id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false,
+    calmHide: true, calmRects: null,
+  };
   // The cardinal letter over the horizon mark the view faces: E in the hero, W at 09, where the long gilt point and its
   // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal). It
   // gives way under a calm rect (labels.js calmHide): the hero's sky note at medium widths, the buttons on landscape phones;
@@ -183,11 +204,14 @@ export function createDirector({ store, rig }) {
   /** Recompute the side-dependent label anchors and texts (spec 2.11, 2.12, 3.7). */
   function layoutLabels(s) {
     labelSide = s;
+    // The ring's top on screen: its far point from the 04 camera, which looks along the station's azimuth.
+    const az4 = stationAz(STATIONS[4], s) * D2R, fx = Math.sin(az4), fz = -Math.cos(az4), rr = L.WAYPOINT_SIZE;
     for (let k = 0; k < 5; k++) {
       const az = (90 + s * 45 * k) * D2R, r = L.WAYPOINT_LABEL_R, rw = L.WAYPOINT_R;
-      const w = labelWaypoints[k].world, a = labelWaypoints[k].calmAlt.world;
+      const w = labelWaypoints[k].world, a = labelWaypoints[k].calmAlt.world, g = wpRing[k];
       w[0] = r * Math.sin(az); w[1] = L.INSTRUMENT_Y; w[2] = -r * Math.cos(az);
-      a[0] = rw * Math.sin(az); a[1] = L.INSTRUMENT_Y; a[2] = -rw * Math.cos(az);
+      g[0] = rw * Math.sin(az); g[1] = L.INSTRUMENT_Y; g[2] = -rw * Math.cos(az);
+      a[0] = g[0] + rr * fx; a[1] = L.INSTRUMENT_Y; a[2] = g[2] + rr * fz;
     }
     for (let k = 0; k < 6; k++) {
       serviceText[k] = `${SERVICE_LABEL[k]} · ${fmtBearing(sheetBearing(3, s) + (k - 2.5) * L.SERVICE_STEP_DEG)}°`;
@@ -455,6 +479,7 @@ export function createDirector({ store, rig }) {
       serviceDir(bearActive, s, labelService.dir);
     }
     const visWp = M.alpha > 0.5;
+    copyColumn[0].x1 = visWp && S.layout !== 'narrow' && S.copyRights[4] > 0 ? S.copyRights[4] : -1e5;
     for (let k = 0; k < 5; k++) {
       labelWaypoints[k].visible = visWp;
       labelWaypoints[k].signed = M.signed[k] > 0.5;
@@ -470,6 +495,7 @@ export function createDirector({ store, rig }) {
     }
     labelSheet10.visible = idx >= 9 && K.done > 0.95 && f.footer < 0.3;
     labelSheet10.gilt = false;
+    labelSheet10.calmRects = f.pine;
     // The live time on the sky: placed when a turn comes in, then held, faded and hidden by the clock alone.
     const turnSt = st.skyTurn;
     if (turnSt && turnSt.seq !== turnSeq && !(turnSt.x >= 0) && st.skyPanelOpen && st.skyPanelTop > 0) {
