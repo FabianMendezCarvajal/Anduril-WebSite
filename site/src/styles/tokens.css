@@ -100,8 +100,9 @@
   --gutter: 24px;
   --margin: clamp(16px, 4vw, 56px);
   --frame: 12px;                 /* sheet frame inset */
-  /* The bottom mat (layout.css body::before): the frame's margin plus the 8 px its chips stand above the neatline and
-     4 px of air, so the tick ruler and the chips sit on paper; 0 in the narrow layout, which hides the frame. */
+  /* The sheet's foot margin (layout.css body::before and .sheet-frame): from the bottom neatline to the viewport's foot,
+     deep enough for the bottom tick ruler and the coordinates and clock chips below the neatline; 0 in the narrow
+     layout, which hides the frame. */
   --frame-foot: calc(var(--frame) + 12px);
   --header-h: 68px;
   --header-top: calc(var(--frame) + env(safe-area-inset-top, 0px));

@@ -249,7 +249,7 @@ let booting = false;
 let canvasLost = false, bootOnRestore = false;
 
 function setProjectors(w) {
-  tags.setProjector(w ? w.projectNamedStars : null);
+  tags.setProjector(w ? w.projectNamedStars : null, w ? w.projectDir : null);
   rose.setProjector(w ? w.projectRose : null);
   figure.setProjector(w ? w.projectPoint : null);
   sky.setStarSource(w ? w.projectNamedStars : catalogStars);

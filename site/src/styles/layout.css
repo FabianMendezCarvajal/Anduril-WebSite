@@ -87,14 +87,17 @@
    The sheet frame: neatline inset 12 px, survey ticks outside it,
    coordinates and clock on the bottom edge.
    -------------------------------------------------------------------------- */
-/* The mats: opaque paper in the sheet's top and bottom margins, so scrolled copy never shows sliced there and the
-   frame's chrome never draws over it (review art-09, int-13). The top mat runs from the viewport's top edge down to
-   the header and the frame (--header-top). The bottom mat is the sheet's foot margin, the paper margin of a printed
-   survey sheet (--frame-foot, tokens.css): from the viewport's bottom edge up past the bottom tick ruler and the two
-   chips on the neatline, so copy scrolls under it as it does under the header, and the 3D shows above it. Both lie
-   under the sheet frame (z 19), whose tick rulers and chips stay drawn on them, and above main. They are painted in
+/* The mats: opaque paper in the sheet's four margins, so it reads as a printed survey sheet: the map (the 3D and the
+   copy) ends at the neatline on every side, scrolled copy never shows sliced in a margin, and the frame's chrome never
+   draws over it (review art-09, int-13; round 2: the foot band once ran 12 px past the neatline into the map, and the
+   side margins showed the map and the pine panels). The top mat runs from the viewport's top edge down to the header
+   and the frame (--header-top). The bottom mat is the sheet's foot margin (--frame-foot, tokens.css): from the
+   viewport's bottom edge up to the bottom neatline, which is its top edge; the bottom tick ruler and the two chips sit
+   in it, below the neatline, as the imprint does on a survey sheet, and copy scrolls under it as it does under the
+   header. The side mats are the frame's 12 px margins (--frame), the side tick rulers drawn on them. All four lie
+   under the sheet frame (z 19), whose rulers and chips stay drawn on them, and above main. They are painted in
    --paper, so they follow the theme's paper transition; on the pine 06 panel and the footer they are paper too, as
-   the header is. One fixed element paints both strips, so the compositor never sees an opaque full-width box over
+   the header is. One fixed element paints the four strips, so the compositor never sees an opaque full-width box over
    the canvas (headless Chromium culled a mirrored band at the canvas's other edge under one: see the narrow header).
    In the narrow layout --frame and --frame-foot are 0, so only the safe-area inset above the header remains (0 on
    most screens). */
@@ -106,15 +109,18 @@ body::before {
   pointer-events: none;
   background:
     linear-gradient(var(--paper), var(--paper)) 0 0 / 100% var(--header-top) no-repeat,
-    linear-gradient(var(--paper), var(--paper)) 0 100% / 100% var(--frame-foot) no-repeat;
+    linear-gradient(var(--paper), var(--paper)) 0 100% / 100% var(--frame-foot) no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 0 0 / var(--frame) 100% no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 100% 0 / var(--frame) 100% no-repeat;
 }
 
+/* The bottom neatline is the foot mat's top edge (bottom: --frame-foot). */
 .sheet-frame {
   position: fixed;
   top: var(--header-top);
   left: var(--frame);
   right: var(--frame);
-  bottom: var(--frame);
+  bottom: var(--frame-foot);
   z-index: var(--z-frame);
   pointer-events: none;
   border: 1px solid var(--rule);
@@ -150,11 +156,12 @@ body::before {
 .frame-edge--l { left: -11px; transform: scaleX(-1); }
 .frame-edge--r { right: -11px; }
 
-/* The chips sit above the tick strip (::after), so no tick runs through their letters (review art-09). */
+/* The chips sit in the foot margin just below the neatline, above the tick strip (::after), so no tick runs through
+   their letters (review art-09). */
 .frame-label {
   position: absolute;
   z-index: 1;
-  bottom: -.7em;
+  top: calc(100% + 5px);
   padding: 0 8px;
   font-family: var(--f-mono);
   font-size: 10px;

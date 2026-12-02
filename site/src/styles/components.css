@@ -1980,6 +1980,8 @@
     forced-color-adjust: none;
     background:
       linear-gradient(Canvas, Canvas) 0 0 / 100% var(--header-top) no-repeat,
-      linear-gradient(Canvas, Canvas) 0 100% / 100% var(--frame-foot) no-repeat;
+      linear-gradient(Canvas, Canvas) 0 100% / 100% var(--frame-foot) no-repeat,
+      linear-gradient(Canvas, Canvas) 0 0 / var(--frame) 100% no-repeat,
+      linear-gradient(Canvas, Canvas) 100% 0 / var(--frame) 100% no-repeat;
   }
 }

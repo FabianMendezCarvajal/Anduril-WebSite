@@ -2,16 +2,20 @@
 //
 //   SIRIUS · MAG −1.5 · ALT 13° · AZ 108° ESE
 //
-// - Pointer: pointermove (mouse and pen; touch never hovers) finds the nearest *visible* named star within 14 CSS px
+// - Pointer: pointermove (mouse and pen; touch never hovers) finds the nearest *open* named star within 14 CSS px
 //   using the provided projectNamedStars() callback (world/index.js: [{ index, name, mag, x, y, visible, alt, az }],
 //   viewport CSS px, radians). Moves over text and controls are skipped: anything inside a, button, input, p, h1-h6,
 //   li, a card, a [data-calm] copy block, a [data-pine] panel, the header, the legend strip or the sky panel.
+//   Open (review round 2): visible, not under an occluder (below) nor, past the hero, under a calm rect (a copy block),
+//   and with a spot for its tag. So the pointer or a tap never rings a star under the sky note's text, and never draws a
+//   ring with no name: a tap near such a star finds the next open one, or nothing.
 // - Touch (spec 4 #4): a tap, i.e. a primary touch whose pointerup comes within 300 ms and 8 px of its pointerdown
 //   (a swipe ends in pointercancel, a drag moves further; neither is a tap), on the hero's open sky (inside
 //   .sheet--hero and not over text or a control, the same test as hover) finds the nearest visible named star within
 //   26 CSS px, in the next frame(), and holds it as if hovered: same focus write, tag and ring. It holds until the next
-//   tap (on another star: that one; anywhere else: none), a scroll of more than 4 px, or 6 s (a timer that only clears
-//   the hold; the frame does the rest). The listeners are passive and never call preventDefault, so a tap neither
+//   tap (on another star: that one; anywhere else: none), a scroll of more than 4 px, a turn of the sky by the visitor
+//   (store.skyTurn: the live time label takes the horizon, spec 4 #2), or 6 s (a timer that only clears the hold; the
+//   frame does the rest). The listeners are passive and never call preventDefault, so a tap neither
 //   scrolls nor starts the sky drag (ui/sky-controls.js claims a drag only after 8 px), and a swipe keeps scrolling.
 // - Focus: the star in store.starFocus (catalogue index, -1 none) gets the tag. The pointer (hover or a held tap)
 //   writes starFocus only when it owns it (so it never clears a star focused from the panel's "Bright stars above you
@@ -25,23 +29,33 @@
 // - Occluders (review int-03): #world-labels (z 2) lies under the page, the open sky panel and the header, so a tag
 //   placed there would be invisible. The header, the hero copy (its text would print over the tag; not while the
 //   narrow sky sheet has faded it, html.sky-open), the hero's sky note (the same; on a phone it sits just above the
-//   horizon, where a tapped star's tag would otherwise land) and, while open, the sky panel (the desktop card in
-//   document coordinates, the narrow bottom sheet in viewport coordinates) are measured on the panel's toggle (its
-//   nested section included), on resize and when the focused star changes, never per frame. A star whose point lies
-//   under an occluder counts as out of view. Otherwise the tag tries right-above, left-above, right-below and left-below the
-//   star, then centred above and below it slid inside the viewport (on a phone the tag is wider than either side of
-//   most stars; the ring marks the star), and takes the first spot that stays inside the viewport (8 px from the
-//   sides, 4 px below the header and above the bottom) and clears every occluder; when none does, it counts as out of
-//   view too, so a star focused from the panel shows its text in the panel.
+//   horizon, where a tapped star's tag would otherwise land), measured by its text lines (Range.getClientRects, so the
+//   empty end of its block stays open sky), and the sky panel (closed: its chip; open: the desktop card in document
+//   coordinates, the narrow bottom sheet in viewport coordinates) are measured on the panel's toggle (its nested
+//   section included), on resize and when the focused star changes, never per frame. Two more follow the camera and
+//   are projected when a tag is placed (with the provided projectDir): the horizon line (± 6 px, with its ruler ticks)
+//   and the cardinal letter over the horizon mark with its long tick (review round 2: a tapped star's tag sat on the
+//   horizon, under the E). A star whose point lies under an occluder counts as out of view. Otherwise the tag tries
+//   right-above, left-above, right-below and left-below the star (12 px off), then centred above and below it (18 px
+//   off), then centred just below the horizon (8 px, or 24 px where the cardinal's tick hangs) for a low star (within
+//   64 px of the horizon) whose sky is all copy (on a phone the tag is wider than either side of most stars, and the
+//   note sits just above the horizon),
+//   and takes the first spot that stays inside the free viewport (16 px from the sides, the page gutter; 4 px below the
+//   header and above the bottom) and clears every occluder; when none does, it counts as out of view too, so a star
+//   focused from the panel shows its text in the panel. A centred tag is slid along its line to fit, so instead of its
+//   side rule (.is-slid drops it) a short tick at the star's x runs from the tag toward the star, stopping 9 px short
+//   (outside the ring): --anchor-x from the tag's left edge, --tick, .is-tick-up when it rises from the tag's top.
 // - Work happens only when something changed: a pointer move or a tap, a camera change (f.cam), an observer change
 //   (time or place), a focus change, or a scroll while the desktop card is open. The frame path allocates nothing
-//   except the tag string when its rounded values change.
+//   except the tag string and its tick's custom properties when they change (the open-star test counts the tag's
+//   characters without building it).
 //
 // Signature (wired by main.js):
 //   import { initStarTags } from './ui/star-tags.js';
 //   const tags = initStarTags({ store, observer, projectNamedStars: world ? world.projectNamedStars : null });
 //   each tick, AFTER world.frame(f) (the projection uses the camera the world just applied): tags.frame(f);
-//   tags.setProjector(fn | null);   // when the world is created, restored, disposed or lost
+//   tags.setProjector(fn | null, dirFn | null);   // world.projectNamedStars and world.projectDir, when the world is
+//                                                 // created, restored, disposed or lost
 //   tags.destroy();
 //
 // Exports for the panel list: formatStarTag(), formatStarDetail(), compass16(), formatMag(). isContentTarget() is the
@@ -53,6 +67,20 @@ const TAP_MS = 300;           // and lasts at most this long
 const TOUCH_R = 26;           // a tap finds a star within this, CSS px
 const TOUCH_HOLD_MS = 6000;   // a tapped star's tag holds this long at most
 const TOUCH_SCROLL_PX = 4;    // a scroll further than this ends it
+const SIDE_PX = 16;           // a tag keeps the page gutter (narrow var(--margin)) from the viewport's sides, CSS px
+const CORNER_GAP = 12;        // a corner spot's offset from the star, CSS px
+const CENTRE_GAP = 18;        // a centred spot's offset from the star (its tick then stops RING_PX short of it)
+const RING_PX = 9;            // the hover ring's reach around the star, CSS px (world/stars.js)
+const HORIZON_PX = 6;         // the horizon line and its ruler ticks occupy this much above and below it
+const BELOW_HORIZON = [8, 24];   // the spots below the horizon: under the line, or under the cardinal's long tick
+const LOW_PX = 64;            // only a star this close above the horizon takes them (its tick stays short)
+const CARDINAL_UP = 23;       // the cardinal letter rises this far above the horizon (offset 6 + its 17 px box)
+const CARDINAL_DOWN = 22;     // and its tick hangs this far below it
+const CARDINAL_HALF = 6;      // half the width kept clear around the letter and its tick
+const LINE_H = 21;            // the tag's height (one line of DM Mono 10.5 px, 1.4 line height, 3 px padding)
+const CHAR_W = 7.8;           // its advance per character (.14em tracking), plus PAD_W of padding and rule
+const PAD_W = 16;
+const D2R = Math.PI / 180;
 const COMPASS_16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const MINUS = '−';
 
@@ -92,6 +120,20 @@ function azDeg(azRad) {
   return a === 360 ? 0 : a;
 }
 
+/** Characters in a whole number written as fmtDeg / azDeg write it. */
+function numChars(v) {
+  const a = Math.abs(v);
+  return (v < 0 ? 1 : 0) + (a >= 100 ? 3 : a >= 10 ? 2 : 1);
+}
+
+/** The length of formatStarTag()'s text for a projected star, without building the string. */
+function tagChars(s) {
+  const alt = Math.round(s.alt * R2D), az = azDeg(s.az), mag = Math.round(s.mag * 10) / 10;
+  return s.name.length + 7 + (mag < 0 ? 1 : 0) + (Math.abs(mag) >= 10 ? 4 : 3)   // ' · MAG −1.5'
+    + 7 + numChars(alt) + 1                                                        // ' · ALT 13°'
+    + 6 + numChars(az) + 2 + compass16(az).length;                                 // ' · AZ 108° ESE'
+}
+
 /**
  * The tag text: 'SIRIUS · MAG −1.5 · ALT 13° · AZ 108° ESE' (altitude and azimuth rounded to whole degrees).
  * @param {string} name @param {number} mag @param {number} altRad @param {number} azRad
@@ -118,12 +160,13 @@ export function formatStarDetail(mag, altRad, azRad) {
  *   layer?: HTMLElement | null,
  *   radius?: number,
  * }} opts
- * @returns {{ frame: (f?: import('../core/frame.js').FrameState) => void, setProjector: (fn: Function|null) => void, destroy: () => void }}
+ * @returns {{ frame: (f?: import('../core/frame.js').FrameState) => void, setProjector: (fn: Function|null, dirFn?: Function|null) => void, destroy: () => void }}
  */
 export function initStarTags({ store, observer, projectNamedStars = null, layer = document.getElementById('world-labels'), radius = 14 } = {}) {
   const ac = new AbortController();
   const passive = { passive: true, signal: ac.signal };
   let projector = typeof projectNamedStars === 'function' ? projectNamedStars : null;
+  let dirProjector = null;
 
   const tag = document.createElement('div');
   tag.className = 'star-tag';
@@ -143,14 +186,16 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   let focusDirty = true;
   let shown = false, tx = NaN, ty = NaN, text = '', textIdx = -1, textAlt = NaN, textAz = NaN;
   let noteShown = false;
+  let tagSlid = false, tagUp = false, tagAx = NaN, tagTick = NaN;
   let vw = window.innerWidth, vh = window.innerHeight;
   // Change detection for the camera and the sky.
   let cAz = NaN, cPitch = NaN, cFov = NaN, cSx = NaN, cSy = NaN, cDist = NaN, cHeight = NaN, skyVersion = -1;
 
   const isContent = isContentTarget;
 
-  // Occluders: up to five rects (x0, y0, x1, y1), each in viewport px (fixed) or document px (scrolls with the page).
-  const OCC_MAX = 5;
+  // Occluders: up to eight rects (x0, y0, x1, y1), each in viewport px (fixed) or document px (scrolls with the page),
+  // then up to two that follow the camera (viewport px, set by measureCamera()).
+  const OCC_MAX = 8;
   const header = document.querySelector('.site-header');
   const heroCopy = document.querySelector('.hero-copy');
   const skyNote = document.querySelector('.hero-inner > .sky-note');
@@ -159,6 +204,13 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   const occ = new Float64Array(OCC_MAX * 4);
   const occFixed = new Uint8Array(OCC_MAX);
   let occCount = 0, occDirty = true, occScrolls = false, headerBottom = 0;
+  const camOcc = new Float64Array(2 * 4);
+  let camCount = 0, horizonY = NaN;
+  const dirTmp = [0, 0, 0], projTmp = { x: 0, y: 0, visible: false };
+  /** The frame the last tick passed in (its calm rects, labels and station), for the open-star test. */
+  let lastF = null;
+  // The spot findSpot() picked: its top-left and kind (1 corner, 2 centred above, 3 centred below, 4 below the horizon).
+  let spotX = 0, spotY = 0;
 
   function addOcc(r, fixed, sy) {
     if (occCount >= OCC_MAX || r.width <= 0 || r.height <= 0) return;
@@ -175,11 +227,58 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
     const sy = window.scrollY;
     if (header) { const r = header.getBoundingClientRect(); headerBottom = Math.max(0, r.bottom); addOcc(r, true, sy); }
     if (heroCopy && !document.documentElement.classList.contains('sky-open')) addOcc(heroCopy.getBoundingClientRect(), false, sy);
-    if (skyNote) addOcc(skyNote.getBoundingClientRect(), false, sy);
-    if (panelEl && panelEl.open) {
-      const fixed = getComputedStyle(panelEl).position === 'fixed';   // the narrow bottom sheet
-      addOcc(panelEl.getBoundingClientRect(), fixed, sy);
-      if (panelBody && !fixed) addOcc(panelBody.getBoundingClientRect(), false, sy);   // the card overflows the chip
+    if (skyNote) addLines(skyNote, sy);
+    if (panelEl) {
+      const fixed = panelEl.open && getComputedStyle(panelEl).position === 'fixed';   // the narrow bottom sheet
+      addOcc(panelEl.getBoundingClientRect(), fixed, sy);                             // closed: the chip
+      if (panelEl.open && panelBody && !fixed) addOcc(panelBody.getBoundingClientRect(), false, sy);   // the card overflows the chip
+    }
+  }
+  /** An element's text, one occluder per line (its inline boxes merged), so the empty end of a short line stays open. */
+  function addLines(el, sy) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const first = occCount;
+    for (const r of range.getClientRects()) {
+      if (r.width <= 0 || r.height <= 0) continue;
+      let k = first;
+      for (; k < occCount; k++) {
+        const o = k * 4, top = occ[o + 1] - sy, bottom = occ[o + 3] - sy;
+        if (Math.min(bottom, r.bottom) - Math.max(top, r.top) > 0.5 * Math.min(r.height, bottom - top)) {
+          occ[o] = Math.min(occ[o], r.left); occ[o + 2] = Math.max(occ[o + 2], r.right);
+          occ[o + 1] = Math.min(occ[o + 1], r.top + sy); occ[o + 3] = Math.max(occ[o + 3], r.bottom + sy);
+          break;
+        }
+      }
+      if (k === occCount) addOcc(r, false, sy);
+    }
+  }
+  /**
+   * The occluders that follow the camera (no layout read): the horizon line with its ruler ticks, and the cardinal
+   * letter over the horizon mark with its long tick. Needs the world's projectDir.
+   */
+  function measureCamera(f) {
+    camCount = 0; horizonY = NaN;
+    const c = f && f.cam;
+    if (!dirProjector || !c) return;
+    // The horizon is level on screen (the camera never rolls): any horizontal direction ahead gives its height.
+    dirTmp[0] = Math.sin(c.az * D2R); dirTmp[1] = 0; dirTmp[2] = -Math.cos(c.az * D2R);
+    const h = dirProjector(dirTmp, projTmp);
+    if (!h.visible) return;
+    horizonY = h.y;
+    camOcc[0] = -1; camOcc[1] = h.y - HORIZON_PX; camOcc[2] = vw + 1; camOcc[3] = h.y + HORIZON_PX;
+    camCount = 1;
+    const labs = f.labels;
+    if (labs) for (let i = 0; i < labs.length; i++) {
+      const l = labs[i];
+      if (!l || l.id !== 'cardinal' || !l.dir) continue;
+      const p = dirProjector(l.dir, projTmp);
+      if (p.visible) {
+        camOcc[4] = p.x - CARDINAL_HALF; camOcc[5] = horizonY - CARDINAL_UP;
+        camOcc[6] = p.x + CARDINAL_HALF; camOcc[7] = horizonY + CARDINAL_DOWN;
+        camCount = 2;
+      }
+      break;
     }
   }
   /** Does the viewport rect (x0, y0)-(x1, y1) touch an occluder? (A point when x0 = x1, y0 = y1.) */
@@ -189,7 +288,52 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       const o = k * 4, dy = occFixed[k] ? 0 : sy;
       if (x1 >= occ[o] && x0 <= occ[o + 2] && y1 >= occ[o + 1] - dy && y0 <= occ[o + 3] - dy) return true;
     }
+    for (let k = 0; k < camCount; k++) {
+      const o = k * 4;
+      if (x1 >= camOcc[o] && x0 <= camOcc[o + 2] && y1 >= camOcc[o + 1] && y0 <= camOcc[o + 3]) return true;
+    }
     return false;
+  }
+  /** Is the viewport point inside one of the frame's calm rects? */
+  function inCalm(f, x, y) {
+    const rects = f && f.calm;
+    if (rects) for (let i = 0; i < rects.length; i++) {
+      const q = rects[i];
+      if (q && x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return true;
+    }
+    return false;
+  }
+  /**
+   * The first free spot for a tag w × h beside the star at (sx, sy): spotX / spotY get its top-left, and the result is
+   * its kind (1 corner, 2 centred above, 3 centred below, 4 below the horizon; 0: none fits). Occluders must be fresh.
+   */
+  function findSpot(sx, sy, w, h) {
+    const minY = headerBottom + 4, lo = SIDE_PX, hi = vw - SIDE_PX;
+    for (let c = 0; c < 8; c++) {
+      let x, y;
+      if (c < 4) {
+        x = c & 1 ? sx - CORNER_GAP - w : sx + CORNER_GAP;
+        y = c & 2 ? sy + CORNER_GAP : sy - CORNER_GAP - h;
+      } else {
+        x = Math.max(lo, Math.min(hi - w, sx - w / 2));
+        if (c === 4) y = sy - CENTRE_GAP - h;
+        else if (c === 5) y = sy + CENTRE_GAP;
+        else if (horizonY > sy && horizonY - sy <= LOW_PX) y = horizonY + BELOW_HORIZON[c - 6];
+        else continue;
+      }
+      if (x >= lo && x + w <= hi && y >= minY && y + h <= vh - 4 && !hitsOcc(x, y, x + w, y + h)) {
+        spotX = x; spotY = y;
+        return c < 4 ? 1 : c < 6 ? c - 2 : 4;
+      }
+    }
+    return 0;
+  }
+  /** Can the pointer or a tap take this projected star: visible, clear of copy, and with a spot for its tag? */
+  function isOpen(s) {
+    if (!s.visible || hitsOcc(s.x, s.y, s.x, s.y)) return false;
+    // Past the hero, copy blocks are calm rects (the hero's copy and note are measured occluders above).
+    if (lastF && lastF.index > 0 && inCalm(lastF, s.x, s.y)) return false;
+    return findSpot(s.x, s.y, tagChars(s) * CHAR_W + PAD_W, LINE_H) > 0;
   }
 
   document.addEventListener('pointermove', (e) => {
@@ -246,6 +390,7 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   }, passive);
 
   const unsub = store ? store.subscribe((s, changed) => {
+    if (changed.indexOf('skyTurn') >= 0 && touchIdx >= 0) holdTouch(-1);   // the time label takes the horizon
     if (changed.indexOf('starFocus') < 0) return;
     const next = typeof s.starFocus === 'number' ? s.starFocus : -1;
     if (next === focusIdx) return;
@@ -264,17 +409,18 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
     else if (cur === prev && prev >= 0) store.set({ starFocus: -1 });
   }
 
-  /** The nearest visible named star within r CSS px of (x, y), as its catalogue index, or -1. */
+  /** The nearest open named star (isOpen) within r CSS px of (x, y), as its catalogue index, or -1. */
   function nearestStar(x, y, r) {
     let best = -1;
     if (!projector) return best;
     const list = projector();
+    if (occDirty) measureOccluders();
     let bd = r * r;
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       if (!s.visible) continue;
       const dx = s.x - x, dy = s.y - y, d = dx * dx + dy * dy;
-      if (d <= bd) { bd = d; best = s.index; }
+      if (d <= bd && isOpen(s)) { bd = d; best = s.index; }
     }
     return best;
   }
@@ -333,33 +479,35 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       showNote(fromPanel);
       return;
     }
-    // Right-above, left-above, right-below, left-below, then centred above and below (slid inside the viewport): the
-    // first spot inside the free viewport that clears every occluder (the tag's width is estimated from its DM Mono
-    // text).
-    const w = text.length * 7.8 + 16, h = 21;
-    const minY = headerBottom + 4;
-    let x = 0, y = 0, fits = false;
-    for (let c = 0; c < 6 && !fits; c++) {
-      if (c < 4) {
-        x = c & 1 ? s.x - 12 - w : s.x + 12;
-        y = c & 2 ? s.y + 12 : s.y - 12 - h;
-      } else {
-        x = Math.max(8, Math.min(vw - 8 - w, s.x - w / 2));
-        y = c === 4 ? s.y - 14 - h : s.y + 14;
-      }
-      fits = x >= 8 && x + w <= vw - 8 && y >= minY && y + h <= vh - 4 && !hitsOcc(x, y, x + w, y + h);
-    }
-    if (!fits) {
+    // The first free spot (findSpot: corners, centred above and below, below the horizon; the tag's width is
+    // estimated from its DM Mono text).
+    const w = text.length * CHAR_W + PAD_W, h = LINE_H;
+    const kind = findSpot(s.x, s.y, w, h);
+    if (!kind) {
       hideTag();
       showNote(fromPanel);
       return;
     }
+    const x = spotX, y = spotY;
     showNote(false);
     if (!shown) { tag.hidden = false; shown = true; }
     // Negated test so the first placement (tx, ty = NaN) always writes.
     if (!(Math.abs(x - tx) <= 0.25 && Math.abs(y - ty) <= 0.25)) {
       tx = x; ty = y;
       tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    }
+    // A centred tag: no side rule; a tick at the star's x, from the tag toward the star, stopping outside the ring.
+    const slid = kind > 1, up = kind > 2;
+    const tick = slid ? Math.max(0, up ? y - (s.y + RING_PX) : s.y - RING_PX - (y + h)) : 0;
+    if (slid !== tagSlid || up !== tagUp) {
+      tagSlid = slid; tagUp = up;
+      tag.className = 'star-tag' + (slid ? (up ? ' is-slid is-tick-up' : ' is-slid') : '');
+    }
+    const ax = s.x - x;
+    if (slid && !(Math.abs(ax - tagAx) <= 0.25 && Math.abs(tick - tagTick) <= 0.25)) {   // (NaN: the first write)
+      tagAx = ax; tagTick = tick;
+      tag.style.setProperty('--anchor-x', `${ax.toFixed(1)}px`);
+      tag.style.setProperty('--tick', `${tick.toFixed(1)}px`);
     }
   }
 
@@ -374,6 +522,9 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       const v = observer ? observer.get().version : 0;
       const skyMoved = v !== skyVersion;
       skyVersion = v;
+      lastF = f || null;
+      const work = tapPending || pending || focusDirty || ((camMoved || skyMoved) && (focusIdx >= 0 || (inside && !overContent)));
+      if (work) measureCamera(f);
       if (tapPending) {
         tapPending = false;
         holdTouch(tapOnSky ? nearestStar(tapX, tapY, TOUCH_R) : -1);
@@ -387,8 +538,9 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
         placeTag();
       }
     },
-    setProjector(fn) {
+    setProjector(fn, dirFn) {
       projector = typeof fn === 'function' ? fn : null;
+      dirProjector = projector && typeof dirFn === 'function' ? dirFn : null;
       if (!projector) { if (touchIdx >= 0) holdTouch(-1); if (pointerIdx >= 0) setFocusFromPointer(-1); }
       focusDirty = true;
     },
