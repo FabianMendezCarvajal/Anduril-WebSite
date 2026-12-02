@@ -1,0 +1,258 @@
+// Projected HTML labels (spec 1.2 "Type and HTML", 5.3, 7.3, 7.6): the handful of DM Mono labels that sit on the 3D
+// scene (`CRM · 132.0°`, `01 SURVEY`, `DATA QUALITY · 41`, `SHEET 10 · YOUR SURVEY BEGINS`, …) are DOM elements in
+// #world-labels, never textures. This module keeps a small pool of absolutely positioned elements and, on every
+// rendered frame, projects each requested anchor (a world point on the ground or a world direction in the sky) with the
+// current camera and moves its element there.
+//
+// Contract (world/index.js): createLabels(ctx, el) is called once; labels.update(f) runs on every rendered frame after
+// the camera is applied, and reads f.labels (LabelSpec[], spec 7.6) itself. A LabelSpec is
+//   { id, text, world?: [x,y,z] | dir?: [x,y,z], offset?: [dx,dy], visible }
+// with these optional extras: signed (adds .is-signed: the CSS tick of a signed waypoint), gilt (adds .is-gilt),
+// className (extra classes), align: [ax, ay] (the point of the label box placed on the anchor, as fractions of its own
+// size; default [0, 1] = bottom-left, so the label's left rule rises from the anchor), flip (default true), and
+// width / height (CSS px hints for the edge flip).
+// set(id, spec) / hide(id) add or remove labels outside the FrameState (they are drawn after f.labels and request a
+// frame through ctx.invalidate()).
+//
+// Rules: at most 10 labels are shown; a label is hidden when its anchor is behind the camera, off the canvas, or (for a
+// sky direction) below the horizon; elements are reused by id, so a label keeps its element while it stays up; DOM
+// writes happen only on change (text, classes, visibility) and transforms are written only when the label moved by more
+// than 0.25 px. No layout is read and nothing is allocated per frame except the transform strings of labels that moved.
+// Edges: a label that would run past the viewport edge flips to the other side of its anchor (offset and alignment
+// mirrored) and gets the class is-flip. Its size is estimated from the text length in the .world-label type (DM Mono
+// 10.5 px, .14em tracking), or given as spec.width, so no layout is read; flip: false turns this off.
+
+/** Most labels shown at once (spec 5.3). */
+export const MAX_VISIBLE = 10;
+/** Pool size: world/index.js watches the first 12 entries of f.labels. */
+export const POOL_SIZE = 12;
+/** Transforms are rewritten only when a label moved by more than this, CSS px. */
+const MOVE_EPS = 0.25;
+/** A sky label is hidden below this altitude (sin of -0.5°, where the sky ink has faded out). */
+const SKY_MIN_Y = -0.0088;
+/** Estimated label box for the edge flip (components.css .world-label): advance per character, padding, height. */
+const CHAR_PX = 7.8;
+const PAD_PX = 16;
+const LINE_PX = 21;
+/** Labels flip away from an edge closer than this, CSS px. */
+const EDGE_PX = 8;
+
+const BASE_CLASS = 'world-label';
+
+/**
+ * Create the label layer.
+ * @param {import('./index.js').WorldContext} ctx  needs ctx.projectPoint and ctx.projectDir (viewport CSS px)
+ * @param {HTMLElement} el  #world-labels (position: fixed; inset: 0)
+ * @returns {{
+ *   update: (f: import('../core/frame.js').FrameState) => void,
+ *   set: (id: string, spec: object) => void,
+ *   hide: (id: string) => void,
+ *   readonly shown: number,
+ *   dispose: () => void,
+ * }}
+ */
+export function createLabels(ctx, el) {
+  if (!el) throw new Error('createLabels: the labels element is required');
+  const doc = el.ownerDocument || document;
+
+  /**
+   * @typedef {object} Slot
+   * @property {HTMLElement} el
+   * @property {string|null} id     the label it showed last (kept while hidden, so it comes back to the same element)
+   * @property {string} text
+   * @property {number} x
+   * @property {number} y
+   * @property {number} ax
+   * @property {number} ay
+   * @property {boolean} shown
+   * @property {number} used        frame number of its last use
+   * @property {boolean} signed
+   * @property {boolean} gilt
+   * @property {string} extra
+   * @property {boolean} flipped     hangs to the left of its anchor (edge flip)
+   */
+  /** @type {Slot[]} */
+  const slots = [];
+
+  // Labels set outside the FrameState: parallel arrays (no Map iteration per frame).
+  const manualIds = [];
+  const manualSpecs = [];
+
+  // Per-frame scratch (fixed size, reused).
+  const candSpec = new Array(MAX_VISIBLE).fill(null);
+  const candX = new Float64Array(MAX_VISIBLE);
+  const candY = new Float64Array(MAX_VISIBLE);
+  const candSlot = new Int16Array(MAX_VISIBLE);
+  const proj = { x: 0, y: 0, visible: false };
+  let frameNo = 0;
+  let shown = 0;
+  let disposed = false;
+
+  function makeSlot() {
+    const e = doc.createElement('div');
+    e.className = BASE_CLASS;
+    e.hidden = true;
+    // Layout-critical properties inline, so the layer works with or without the site stylesheet (dev harness).
+    const s = e.style;
+    s.position = 'absolute';
+    s.left = '0';
+    s.top = '0';
+    s.whiteSpace = 'nowrap';
+    s.pointerEvents = 'none';
+    el.appendChild(e);
+    const slot = {
+      el: e, id: null, text: '', x: NaN, y: NaN, ax: 0, ay: 1, shown: false, used: 0,
+      signed: false, gilt: false, extra: '', flipped: false,
+    };
+    slots.push(slot);
+    return slot;
+  }
+
+  /**
+   * Project a spec's anchor into proj. Returns false when the label cannot be shown this frame.
+   * @param {object} spec
+   */
+  function project(spec) {
+    if (!spec || spec.visible === false || spec.text == null || spec.text === '') return false;
+    const w = spec.world, d = spec.dir;
+    if (w && w.length >= 3) {
+      ctx.projectPoint(w[0], w[1], w[2], proj);
+    } else if (d && d.length >= 3) {
+      if (d[1] < SKY_MIN_Y) return false;
+      ctx.projectDir(d, proj);
+    } else {
+      return false;
+    }
+    return proj.visible && proj.x === proj.x && proj.y === proj.y;   // (NaN-safe)
+  }
+
+  /** Add a spec to this frame's candidates (first come, first served, up to MAX_VISIBLE; duplicate ids skipped). */
+  function consider(spec, n) {
+    if (n >= MAX_VISIBLE || !project(spec)) return n;
+    for (let i = 0; i < n; i++) if (candSpec[i].id === spec.id) return n;
+    candSpec[n] = spec;
+    candX[n] = proj.x;
+    candY[n] = proj.y;
+    candSlot[n] = -1;
+    return n + 1;
+  }
+
+  /** Write one label into its slot, touching the DOM only where something changed. */
+  function write(slot, spec, x, y) {
+    slot.used = frameNo;
+    if (slot.id !== spec.id) slot.id = spec.id;
+    const text = String(spec.text);
+    if (slot.text !== text) { slot.text = text; slot.el.textContent = text; }
+
+    // Offset and alignment, mirrored away from a viewport edge the label would cross.
+    const al = spec.align, o = spec.offset;
+    let ax = al ? +al[0] || 0 : 0, ay = al ? (al[1] == null ? 1 : +al[1] || 0) : 1;
+    let dx = o ? +o[0] || 0 : 0, dy = o ? +o[1] || 0 : 0;
+    let flipped = false;
+    if (spec.flip !== false) {
+      const vw = ctx.view.w, vh = ctx.view.h;
+      const bw = spec.width > 0 ? spec.width : text.length * CHAR_PX + PAD_PX;
+      const bh = spec.height > 0 ? spec.height : LINE_PX;
+      const left = x + dx - ax * bw, top = y + dy - ay * bh;
+      if ((left + bw > vw - EDGE_PX && ax < 0.5) || (left < EDGE_PX && ax > 0.5)) { ax = 1 - ax; dx = -dx; flipped = true; }
+      if ((top < EDGE_PX && ay > 0.5) || (top + bh > vh - EDGE_PX && ay < 0.5)) { ay = 1 - ay; dy = -dy; }
+    }
+    x += dx; y += dy;
+
+    // Classes: is-signed (CSS tick), is-gilt, is-flip (the label hangs to the left of its anchor: the rule moves to
+    // the right edge), plus the spec's own.
+    const signed = !!spec.signed, gilt = !!spec.gilt, extra = spec.className || '';
+    if (signed !== slot.signed || gilt !== slot.gilt || extra !== slot.extra || flipped !== slot.flipped) {
+      slot.signed = signed; slot.gilt = gilt; slot.extra = extra; slot.flipped = flipped;
+      slot.el.className = BASE_CLASS + (signed ? ' is-signed' : '') + (gilt ? ' is-gilt' : '') + (flipped ? ' is-flip' : '')
+        + (extra ? ` ${extra}` : '');
+    }
+    if (Math.abs(x - slot.x) > MOVE_EPS || Math.abs(y - slot.y) > MOVE_EPS || ax !== slot.ax || ay !== slot.ay || !slot.shown) {
+      slot.x = x; slot.y = y; slot.ax = ax; slot.ay = ay;
+      slot.el.style.transform =
+        `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(${(-ax * 100).toFixed(1)}%, ${(-ay * 100).toFixed(1)}%)`;
+    }
+    if (!slot.shown) { slot.shown = true; slot.el.hidden = false; }
+  }
+
+  function update(f) {
+    if (disposed) return;
+    frameNo++;
+
+    // 1. Candidates: the FrameState's labels first, then the manual ones.
+    let n = 0;
+    const list = f && f.labels;
+    if (list) for (let i = 0; i < list.length && i < POOL_SIZE; i++) n = consider(list[i], n);
+    for (let i = 0; i < manualSpecs.length; i++) n = consider(manualSpecs[i], n);
+
+    // 2. Keep each label on the element it had (matched by id).
+    for (let c = 0; c < n; c++) {
+      const id = candSpec[c].id;
+      for (let s = 0; s < slots.length; s++) {
+        if (slots[s].id === id && slots[s].used !== frameNo) { candSlot[c] = s; slots[s].used = frameNo; break; }
+      }
+    }
+    // 3. New labels take a free element (one not used this frame), or a new one while the pool has room.
+    for (let c = 0; c < n; c++) {
+      if (candSlot[c] >= 0) continue;
+      let pick = -1;
+      for (let s = 0; s < slots.length; s++) {
+        if (slots[s].used === frameNo) continue;
+        if (pick < 0 || (!slots[s].shown && slots[pick].shown)) pick = s;   // prefer an element already hidden
+      }
+      if (pick < 0 && slots.length < POOL_SIZE) { makeSlot(); pick = slots.length - 1; }
+      if (pick < 0) continue;
+      candSlot[c] = pick;
+      slots[pick].used = frameNo;
+    }
+
+    // 4. Write the shown labels, hide the rest.
+    shown = 0;
+    for (let c = 0; c < n; c++) {
+      if (candSlot[c] < 0) continue;
+      write(slots[candSlot[c]], candSpec[c], candX[c], candY[c]);
+      shown++;
+    }
+    for (let s = 0; s < slots.length; s++) {
+      const slot = slots[s];
+      if (slot.used !== frameNo && slot.shown) { slot.shown = false; slot.el.hidden = true; }
+    }
+    for (let c = 0; c < n; c++) candSpec[c] = null;   // drop references to the director's objects
+  }
+
+  return {
+    update,
+    /**
+     * Show (or replace) a label outside the FrameState until hide(id).
+     * @param {string} id
+     * @param {{ text: string, world?: number[], dir?: number[], offset?: number[], visible?: boolean,
+     *           signed?: boolean, gilt?: boolean, className?: string, align?: number[], flip?: boolean,
+     *           width?: number, height?: number }} spec
+     */
+    set(id, spec) {
+      if (disposed) return;
+      const s = Object.assign({ visible: true }, spec, { id });
+      const i = manualIds.indexOf(id);
+      if (i >= 0) manualSpecs[i] = s; else { manualIds.push(id); manualSpecs.push(s); }
+      ctx.invalidate();
+    },
+    /** Remove a label added with set(). */
+    hide(id) {
+      const i = manualIds.indexOf(id);
+      if (i < 0) return;
+      manualIds.splice(i, 1);
+      manualSpecs.splice(i, 1);
+      ctx.invalidate();
+    },
+    /** How many labels the last frame showed. */
+    get shown() { return shown; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const slot of slots) slot.el.remove();
+      slots.length = 0;
+      manualIds.length = 0;
+      manualSpecs.length = 0;
+    },
+  };
+}

@@ -1,0 +1,511 @@
+/* ==========================================================================
+   layout.css: fixed layers, sheet frame, header, menu, the 12-column grid,
+   sections (sheets), plates, panels and the three layout modes (spec 5.1).
+
+   Modes (kept in step with core/scroll.js and camera-rig.js):
+     wide    width >= 1200
+     medium  768 <= width < 1200 and aspect >= 1
+     narrow  otherwise
+   Base rules are the wide layout; medium and narrow override at the end.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Fixed layers (z-index stack, spec 7.1)
+   -------------------------------------------------------------------------- */
+
+/* The poster under the canvas: paper with the hero's horizon line at 78 %. */
+.world-poster {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-poster);
+  pointer-events: none;
+  background: var(--paper);
+}
+.world-poster::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 78%;
+  height: 1.25px;
+  background: var(--ink-hair);
+}
+/* Azimuth ticks hang below the rule like a ruler edge. */
+.world-poster::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(78% + 1px);
+  height: 14px;
+  opacity: .55;
+  background:
+    repeating-linear-gradient(90deg, var(--ink-hair) 0 1px, transparent 1px 120px) 0 0 / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink-hair) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat;
+  background-position: 50% 0, 50% 0;
+}
+
+#world {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  z-index: var(--z-world);
+  pointer-events: none;
+  display: block;
+  opacity: 0;
+  transition: opacity .4s linear;
+}
+/* main.js adds .world-ready after the first frame: the canvas fades in over 400 ms. */
+.world-ready #world { opacity: 1; }
+/* The 250 ms sheet turn under reduced motion (spec 3.1): 120 ms out, 130 ms in. */
+.world-ready #world.is-turning { opacity: 0; transition-duration: 120ms; }
+
+.world-labels {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-labels);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   The sheet frame: neatline inset 12 px, survey ticks outside it,
+   coordinates and clock on the bottom edge.
+   -------------------------------------------------------------------------- */
+.sheet-frame {
+  position: fixed;
+  top: var(--header-top);
+  left: var(--frame);
+  right: var(--frame);
+  bottom: var(--frame);
+  z-index: var(--z-frame);
+  pointer-events: none;
+  border: 1px solid var(--rule);
+}
+.sheet-frame::before,
+.sheet-frame::after,
+.frame-edge {
+  content: "";
+  position: absolute;
+}
+/* Horizontal ticks: minor every 40 px, major every 200 px. */
+.sheet-frame::before,
+.sheet-frame::after {
+  left: 0;
+  right: 0;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px var(--tick)) 0 0 / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--label) 0 1px, transparent 1px calc(var(--tick) * 5)) 0 0 / 100% 9px no-repeat;
+  opacity: .9;
+}
+.sheet-frame::before { top: -11px; transform: scaleY(-1); }
+.sheet-frame::after { bottom: -11px; }
+.frame-edge {
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background:
+    repeating-linear-gradient(180deg, var(--rule) 0 1px, transparent 1px var(--tick)) 0 0 / 6px 100% no-repeat,
+    repeating-linear-gradient(180deg, var(--label) 0 1px, transparent 1px calc(var(--tick) * 5)) 0 0 / 9px 100% no-repeat;
+  opacity: .9;
+}
+.frame-edge--l { left: -11px; transform: scaleX(-1); }
+.frame-edge--r { right: -11px; }
+
+.frame-label {
+  position: absolute;
+  bottom: -.7em;
+  padding: 0 8px;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--label);
+  background: var(--paper);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.frame-label--coords { left: 28px; }
+.frame-label--clock { right: 28px; }
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.site-header {
+  position: fixed;
+  top: var(--header-top);
+  left: var(--frame);
+  right: var(--frame);
+  z-index: var(--z-header);
+  height: var(--header-h);
+  /* Content aligns with the 12-column grid of the sheets below. */
+  padding-inline: calc(max(var(--margin), (100% - var(--max)) / 2) - var(--frame));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: clamp(20px, 2.4vw, 40px);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.05);
+  backdrop-filter: blur(10px) saturate(1.05);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* --------------------------------------------------------------------------
+   Menu overlay (narrow only; opened by ui/header.js removing [hidden])
+   -------------------------------------------------------------------------- */
+.site-menu {
+  position: fixed;
+  top: calc(var(--header-top) + var(--header-h));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-menu);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 32px;
+  padding: 24px var(--margin) calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--pine);
+  color: var(--ivory);
+  --ink: #F4EFE4;
+  --label: #BFD0C6;
+  --focus: #C9A14B;
+  --paper: #143D31;
+}
+
+/* --------------------------------------------------------------------------
+   Main, the 12-column grid and the sheets
+   -------------------------------------------------------------------------- */
+main {
+  position: relative;
+  z-index: var(--z-main);
+  display: block;
+}
+
+.sheet-inner {
+  position: relative;
+  width: min(var(--max), 100% - 2 * var(--margin));
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-content: start;
+}
+
+.sheet {
+  --copy: 1 / 7;                    /* sky sections: columns 1-6 */
+  position: relative;
+  min-height: 100vh;
+  padding-block: var(--sheet-pad-top) var(--sheet-pad-bottom);
+}
+/* Instrument sections use the narrower copy column (1-5). */
+.sheet--terrain,
+.sheet--method,
+.sheet--survey,
+.sheet--about { --copy: 1 / 6; }
+.sheet--manifesto { --copy: 1 / 8; }
+
+.sheet-inner > .sec-head { grid-column: var(--copy); }
+
+/* Everything after the heading sits on the same grid (subgrid), so each
+   block can take its own columns; in narrow mode it becomes one opaque panel. */
+.sec-body {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: clamp(36px, 4.2vw, 64px);
+  align-content: start;
+}
+.sec-body > * { grid-column: var(--copy); min-width: 0; }
+
+/* Plates: transparent figure frames that only exist in narrow mode. They stay
+   in flow (zero height) elsewhere, so their tops are still measurable. */
+.plate {
+  display: block;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---- Sheet 01: the hero ---- */
+.sheet--hero {
+  min-height: 100vh;
+  min-height: 100lvh;
+  padding: 0;
+}
+.hero-inner {
+  min-height: inherit;
+  grid-template-rows: auto 1fr;
+  padding-top: calc(var(--header-top) + var(--header-h) + clamp(48px, 9.5vh, 120px));
+}
+.hero-copy { grid-column: 1 / 7; grid-row: 1; align-self: start; }
+/* The drag surface for "Turn the sky": the right half of the hero, above the ground. */
+.sky-drag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 22%;
+  left: 50%;
+  z-index: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.sky-drag:active { cursor: grabbing; }
+.hero-inner { z-index: 1; pointer-events: none; }
+.hero-inner > * { pointer-events: auto; }
+.sky-note {
+  position: absolute;
+  left: 0;
+  bottom: 23vh;
+  bottom: 23lvh;
+}
+.sky-panel {
+  position: absolute;
+  right: 0;
+  bottom: max(24px, 6vh);
+  z-index: 2;
+}
+.hero-sky { display: none; }
+
+/* ---- Manifesto ---- */
+.sheet--manifesto .sheet-inner { row-gap: clamp(48px, 7vh, 88px); }
+.manifesto-text { grid-column: var(--copy); }
+.name-note { grid-column: 1 / 7; }
+
+/* ---- 05 Field notes ---- */
+.sheet--notes .sheet-inner > .sec-head { grid-column: 1 / 9; }
+.sheet--notes .numbers { grid-column: 1 / 10; }
+.sheet--notes .cases { grid-column: 1 / -1; }
+.sheet--notes .note { grid-column: 1 / 9; }
+
+/* ---- 06 Charted: full-bleed pine panel ---- */
+.sheet--pine {
+  background: var(--pine-panel);
+  color: var(--ink);
+}
+.sheet--clients .sheet-inner > .sec-head,
+.sheet--clients .lede { grid-column: 1 / 8; }
+.sheet--clients .logo-grid,
+.sheet--clients .clients-foot { grid-column: 1 / -1; }
+
+/* ---- 07 and 08: figures for the fallbacks live in columns 7-12 ---- */
+.survey-figure,
+.about-figure { display: none; }
+.sheet--about .principles { grid-column: 1 / 7; }
+
+/* ---- 09 Coordinates: a pine panel over columns 1-7 ---- */
+.sheet--contact .contact-panel { grid-column: 1 / 8; }
+
+/* ---- 08: the rose drag handle (positioned every frame by ui/rose-drag.js) ---- */
+.rose-handle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: var(--z-drag);
+  touch-action: pan-y;
+  cursor: grab;
+  border-radius: 50%;
+}
+.rose-handle:active { cursor: grabbing; }
+
+/* --------------------------------------------------------------------------
+   Footer: pine-deep in both themes, three bands
+   -------------------------------------------------------------------------- */
+.site-footer {
+  position: relative;
+  z-index: var(--z-main);
+  min-height: 60vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  color: var(--ink);
+  --paper: #0E2B23;
+  --paper-2: #123529;
+}
+.footer-band--links,
+.footer-band--legal { background: var(--pine-deep); }
+/* Band 2 lets the scene through (flat pine-deep there) once the world is live;
+   until then, and in every fallback, it is opaque. */
+.footer-band--mark { background: var(--pine-deep); }
+.world-ready .footer-band--mark { background: transparent; }
+
+.footer-links-inner { padding-block: clamp(56px, 8vh, 96px) clamp(40px, 6vh, 64px); align-items: start; }
+.footer-sign { grid-column: 1 / 5; }
+.footer-nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+.footer-mark-inner {
+  padding-block: clamp(24px, 5vh, 56px);
+  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: clamp(20px, 3vw, 48px);
+}
+.footer-legal-inner { padding-block: 32px calc(40px + env(safe-area-inset-bottom, 0px)); row-gap: 24px; align-items: end; }
+.legal { grid-column: 1 / 8; }
+.footer-end { grid-column: 8 / -1; justify-self: end; }
+
+/* ==========================================================================
+   Medium: 768 <= width < 1200 and aspect >= 1. Copy in columns 1-7.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) {
+  .sheet,
+  .sheet--terrain,
+  .sheet--method,
+  .sheet--survey,
+  .sheet--about,
+  .sheet--manifesto { --copy: 1 / 8; }
+  .hero-copy { grid-column: 1 / 9; }
+  .name-note { grid-column: 1 / 8; }
+  .sheet--about .principles { grid-column: 1 / 8; }
+  .sheet--survey .survey-card { grid-column: 1 / 7; }   /* six columns on medium (spec 3.11) */
+  .sheet--notes .numbers { grid-column: 1 / -1; }
+  .sheet--notes .sheet-inner > .sec-head,
+  .sheet--clients .sheet-inner > .sec-head,
+  .sheet--clients .lede { grid-column: 1 / 9; }
+  .sheet--contact .contact-panel { grid-column: 1 / 9; }
+  .legal { grid-column: 1 / -1; }
+  .footer-end { grid-column: 1 / -1; justify-self: start; }
+
+  .site-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  /* The readout hangs below the header rule like a tab on the frame. */
+  .site-header .readout {
+    position: absolute;
+    top: 100%;
+    right: calc(max(var(--margin), (100% - var(--max)) / 2) - var(--frame));
+  }
+}
+
+/* ==========================================================================
+   Narrow: phones and portrait tablets. Single column, 16 px gutters,
+   no frame, no readout; "figure between texts" with plates (spec 5.1).
+   ========================================================================== */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+  :root {
+    --frame: 0px;
+    --margin: 16px;
+    --header-h: 60px;
+    --anchor-offset: 72px;
+  }
+
+  .sheet-frame { display: none; }
+
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: var(--margin);
+  }
+
+  .sheet-inner { grid-template-columns: minmax(0, 1fr); }
+  /* One column: every placement collapses to it (no implicit columns). */
+  .sheet,
+  .sheet--terrain,
+  .sheet--method,
+  .sheet--survey,
+  .sheet--about,
+  .sheet--manifesto { --copy: 1 / -1; }
+  .sheet-inner > .sec-head,
+  .sheet--notes .sheet-inner > .sec-head,
+  .sheet--clients .sheet-inner > .sec-head,
+  .hero-copy,
+  .name-note,
+  .sheet--contact .contact-panel,
+  .sheet-inner > *,
+  .sec-body > *,
+  .sheet--notes .numbers,
+  .sheet--notes .cases,
+  .sheet--notes .note,
+  .sheet--clients .logo-grid,
+  .sheet--clients .clients-foot,
+  .sheet--clients .lede,
+  .sheet--about .principles { grid-column: 1 / -1; }
+
+  .sheet {
+    min-height: 0;
+    padding-block: 0;
+  }
+  /* Sections without a plate (05, 06) start with ordinary space. */
+  .sheet--notes,
+  .sheet--clients { padding-top: 72px; }
+
+  /* The plate: a transparent window onto the 3D figure, the section's anchor. */
+  .plate {
+    height: 52vh;
+    height: 52svh;
+    visibility: visible;
+  }
+
+  /* Kicker and heading sit at the bottom of the plate, over a calm rect. */
+  .sheet-inner > .sec-head { padding-top: 22px; margin-bottom: 0; }
+
+  /* The copy follows on an opaque text panel (--paper at .97). */
+  .sec-body {
+    display: block;
+    margin-inline: calc(-1 * var(--margin));
+    padding: 28px var(--margin) 72px;
+    background: color-mix(in srgb, var(--paper) 97%, transparent);
+  }
+  .sec-body > * + * { margin-top: 40px; }
+  .sheet--pine .sec-body { background: transparent; }
+
+  .sheet--manifesto .sheet-inner {
+    display: block;
+    margin-inline: 0;
+    width: auto;
+    padding: 28px var(--margin) 72px;
+    background: color-mix(in srgb, var(--paper) 97%, transparent);
+  }
+  .sheet--manifesto .name-note { margin-top: 40px; }
+
+  /* Hero: H1 at the top over a strong calm rect; the sky below it. */
+  .hero-inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-top: calc(var(--header-top) + var(--header-h) + 32px);
+    padding-bottom: 24px;
+  }
+  .sky-drag { left: 0; top: 45%; bottom: 96px; }
+  .sky-note {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 84px;
+  }
+  .sky-panel {
+    position: absolute;
+    left: 0;
+    right: auto;
+    bottom: 24px;
+  }
+
+  /* 09: the pine panel runs edge to edge after its plate. */
+  .sheet--contact .contact-panel { margin-inline: calc(-1 * var(--margin)); }
+
+  .footer-links-inner { row-gap: 32px; }
+  .footer-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+  .footer-mark-inner { grid-template-columns: minmax(0, 1fr); row-gap: 20px; justify-items: start; }
+  .footer-end { justify-self: start; }
+}
+
+/* ==========================================================================
+   privacy.html: one plain sheet in the same type and colours
+   ========================================================================== */
+.doc-header { grid-template-columns: minmax(0, 1fr) auto; }
+.doc-back { min-height: 44px; padding: 12px 18px; }
+.doc-sheet { min-height: 0; }
+.doc-sheet .sheet-inner > .doc-head { grid-column: 1 / 9; margin-bottom: 32px; }
+.doc-head h1 { font-size: clamp(44px, 6vw, 88px); }
+.doc-body { grid-column: 1 / 8; display: grid; gap: 14px; justify-items: start; }
+.doc-body h2 { margin-top: 30px; font-size: clamp(24px, 2vw, 30px); }
+.doc-body p:not(.lede):not(.mono-label) { color: var(--ink-2); max-width: 62ch; }
+.doc-updated { margin-top: 36px; }
+.doc-footer { min-height: 0; }
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000) {
+  .doc-sheet { padding-block: 112px 72px; }
+  .doc-back { padding-inline: 14px; }
+}

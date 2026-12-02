@@ -1,0 +1,165 @@
+/* ==========================================================================
+   Anduril · The Westward Sky
+   tokens.css: palette, theme tokens (registered with @property so they can
+   transition), type scale, layout metrics and the z-index stack.
+   Spec 1.2 (visual language) and 7.1 (z-index stack).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Theme tokens are registered as <color> so the day/night switch can
+   interpolate them over 1.2 s with the same curve the 3D uNight tween uses.
+   -------------------------------------------------------------------------- */
+@property --paper     { syntax: '<color>'; inherits: true; initial-value: #F4EFE4; }
+@property --paper-2   { syntax: '<color>'; inherits: true; initial-value: #E9E2D0; }
+@property --rule      { syntax: '<color>'; inherits: true; initial-value: #D3CAB4; }
+@property --ink       { syntax: '<color>'; inherits: true; initial-value: #143D31; }
+@property --ink-2     { syntax: '<color>'; inherits: true; initial-value: #3F6D58; }
+@property --label     { syntax: '<color>'; inherits: true; initial-value: #3F6D58; }
+@property --gilt-text { syntax: '<color>'; inherits: true; initial-value: #7A5D18; }
+@property --focus     { syntax: '<color>'; inherits: true; initial-value: #7A5D18; }
+
+:root {
+  /* ---- The identity's constants (never change with the theme) ---- */
+  --ivory: #F4EFE4;
+  --vellum: #E9E2D0;
+  --rule-ivory: #D3CAB4;
+  --pine: #143D31;
+  --moss: #3F6D58;
+  --sage: #6E8A7D;          /* never used for text (3.3:1) */
+  --gilt: #C9A14B;
+  --gilt-deep: #7A5D18;
+  --pine-deep: #0E2B23;
+  --pine-surface: #123529;
+  --pine-rule: #22493D;
+  --ivory-2: #BFD0C6;
+  --pine-panel: rgba(20, 61, 49, .94);   /* 06 and 09 panels over the scene */
+
+  /* ---- Day: ivory paper, pine ink ---- */
+  --paper: #F4EFE4;
+  --paper-2: #E9E2D0;
+  --rule: #D3CAB4;
+  --ink: #143D31;
+  --ink-2: #3F6D58;
+  --label: #3F6D58;
+  --gilt-text: #7A5D18;
+  --focus: #7A5D18;
+  /* Unregistered companions that switch instantly with the theme */
+  --grain-blend: multiply;
+  --grain-opacity: .04;
+  --ink-hair: rgba(20, 61, 49, .7);      /* horizon rule on the poster */
+  color-scheme: light;
+
+  /* ---- Theme motion: same curve and duration as uNight (spec 4 #5) ---- */
+  --theme-ease: cubic-bezier(.65, 0, .35, 1);
+  --theme-dur: 1200ms;
+  transition:
+    --paper var(--theme-dur) var(--theme-ease),
+    --paper-2 var(--theme-dur) var(--theme-ease),
+    --rule var(--theme-dur) var(--theme-ease),
+    --ink var(--theme-dur) var(--theme-ease),
+    --ink-2 var(--theme-dur) var(--theme-ease),
+    --label var(--theme-dur) var(--theme-ease),
+    --gilt-text var(--theme-dur) var(--theme-ease),
+    --focus var(--theme-dur) var(--theme-ease);
+
+  /* ---- Type ---- */
+  --f-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --f-body: "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --f-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fs-h1: clamp(52px, 7.4vw, 116px);
+  --fs-h2: clamp(38px, 4.3vw, 66px);
+  --fs-h3: clamp(24px, 2vw, 30px);
+  --fs-manifesto: clamp(28px, 3vw, 40px);
+  --fs-big: clamp(72px, 9vw, 128px);
+  --fs-wordmark: clamp(96px, 18vw, 300px);
+  --fs-body: 17px;
+  --fs-small: 15px;
+  --fs-legal: 13px;
+  --fs-mono: 11.5px;
+  --fs-mono-s: 10.5px;
+  --track-mono: .14em;
+  --lh-body: 1.6;
+  /* Fraunces axes: roman is calm, the italic turn of phrase is a little wonky */
+  --fv-roman: "SOFT" 30, "WONK" 0;
+  --fv-italic: "SOFT" 30, "WONK" 1;
+
+  /* ---- Layout (spec 5.1) ---- */
+  --max: 1360px;
+  --gutter: 24px;
+  --margin: clamp(16px, 4vw, 56px);
+  --frame: 12px;                 /* sheet frame inset */
+  --header-h: 68px;
+  --header-top: calc(var(--frame) + env(safe-area-inset-top, 0px));
+  --anchor-offset: 88px;
+  --sheet-pad-top: clamp(128px, 18vh, 200px);
+  --sheet-pad-bottom: clamp(96px, 14vh, 168px);
+  --tick: 40px;                  /* survey tick spacing */
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+
+  /* ---- Z-index stack (spec 7.1) ---- */
+  --z-poster: 0;
+  --z-world: 1;
+  --z-labels: 2;
+  --z-drag: 3;
+  --z-main: 4;
+  --z-frame: 20;
+  --z-header: 30;
+  --z-menu: 40;
+  --z-grain: 50;
+}
+
+/* ---- Night: the pine set reversed (explicit choice) ---- */
+:root[data-theme="dark"] {
+  --paper: #0E2B23;
+  --paper-2: #123529;
+  --rule: #22493D;
+  --ink: #F4EFE4;
+  --ink-2: #BFD0C6;
+  --label: #BFD0C6;
+  --gilt-text: #C9A14B;
+  --focus: #C9A14B;
+  --grain-blend: screen;
+  --grain-opacity: .03;
+  --ink-hair: rgba(191, 208, 198, .6);
+  color-scheme: dark;
+}
+
+/* ---- Night by system preference (no JS, or no stored choice yet) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0E2B23;
+    --paper-2: #123529;
+    --rule: #22493D;
+    --ink: #F4EFE4;
+    --ink-2: #BFD0C6;
+    --label: #BFD0C6;
+    --gilt-text: #C9A14B;
+    --focus: #C9A14B;
+    --grain-blend: screen;
+    --grain-opacity: .03;
+    --ink-hair: rgba(191, 208, 198, .6);
+    color-scheme: dark;
+  }
+}
+
+/* ---- Pine panels (06, 09, footer): the same in both themes (spec 1.2) ---- */
+[data-pine],
+.on-pine {
+  --paper: #143D31;
+  --paper-2: #123529;
+  --rule: #22493D;
+  --ink: #F4EFE4;
+  --ink-2: #BFD0C6;
+  --label: #BFD0C6;
+  --gilt-text: #C9A14B;
+  --focus: #C9A14B;
+  color-scheme: dark;
+}
+
+/* ---- Reduced motion: a 200 ms crossfade instead of the 1.2 s dusk ---- */
+@media (prefers-reduced-motion: reduce) {
+  :root { --theme-dur: 200ms; }
+}

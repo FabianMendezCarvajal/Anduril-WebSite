@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Anduril</title>
+<meta name="description" content="How the Anduril site handles your location, the survey form and the two preferences it keeps in your browser.">
+<meta name="theme-color" content="#F4EFE4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E2B23" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  // Theme only: the same stored choice as the home page (light/dark, or day/night).
+  (function (d, w) {
+    var h = d.documentElement;
+    h.classList.remove('no-js');
+    h.classList.add('js');
+    var t = null;
+    try { t = w.localStorage.getItem('anduril-theme'); } catch (e) {}
+    if (t === 'day') t = 'light';
+    else if (t === 'night') t = 'dark';
+    if (t !== 'light' && t !== 'dark') {
+      t = (w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    h.setAttribute('data-theme', t);
+  })(document, window);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+<link rel="stylesheet" href="/src/styles/tokens.css">
+<link rel="stylesheet" href="/src/styles/base.css">
+<link rel="stylesheet" href="/src/styles/layout.css">
+<link rel="stylesheet" href="/src/styles/components.css">
+<link rel="stylesheet" href="/src/styles/fallback.css">
+</head>
+<body class="doc-page">
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="sheet-frame" aria-hidden="true">
+  <span class="frame-edge frame-edge--l"></span>
+  <span class="frame-edge frame-edge--r"></span>
+  <span class="frame-label frame-label--coords">Anduril · Privacy note</span>
+  <span class="frame-label frame-label--clock">Sheet 00</span>
+</div>
+
+<header class="site-header doc-header">
+  <a class="brand" href="./">
+    <svg class="brand-rose" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <g fill="currentColor"><path d="M66.97 66.97 L51.27 55.80 L50 50 L55.80 51.27 Z"/><path d="M33.03 66.97 L44.20 51.27 L50 50 L48.73 55.80 Z"/><path d="M33.03 33.03 L48.73 44.20 L50 50 L44.20 48.73 Z"/><path d="M66.97 33.03 L55.80 48.73 L50 50 L51.27 44.20 Z"/><path d="M50.00 12.00 L55.60 43.00 L50 50 L44.40 43.00 Z"/><path d="M88.00 50.00 L57.00 55.60 L50 50 L57.00 44.40 Z"/><path d="M50.00 88.00 L44.40 57.00 L50 50 L55.60 57.00 Z"/></g>
+      <path d="M1.00 50.00 L43.00 43.80 L50 50 L43.00 56.20 Z" fill="#C9A14B"/>
+    </svg>
+    <span class="brand-word">Anduril</span>
+  </a>
+  <a class="btn btn-ruled doc-back" href="./">Back to the survey</a>
+</header>
+
+<main id="main" class="doc">
+  <article class="sheet doc-sheet" aria-labelledby="doc-title">
+    <div class="sheet-inner">
+      <header class="sec-head doc-head">
+        <p class="kicker"><span class="kicker-no">Privacy</span>Anduril</p>
+        <h1 id="doc-title">Privacy, <em>plainly.</em></h1>
+      </header>
+      <div class="doc-body">
+        <p class="lede">This site asks for very little. Here is all of it.</p>
+
+        <h2>Your location</h2>
+        <p>The sky on the home page is charted for an approximate place guessed from your time zone. If you press "Use my location", your browser asks for permission first. The position is used only inside the page to draw the sky, rounded for display, and is never stored or sent anywhere.</p>
+
+        <h2>The survey form</h2>
+        <p>When you book a survey, what you write (your name, company, work email, where you want to start and what is not working) is sent to us through our form provider so a consultant can reply. No newsletter, no sequence: one reply from a consultant. We keep it only as long as we need it to answer you and plan the survey, and we delete it whenever you ask.</p>
+
+        <h2>Two preferences in your browser</h2>
+        <p>The site remembers two choices in your browser's local storage: day or night, and the Plain map switch. They never leave your device; clearing your browser's site data removes them. The site sets no cookies and runs no analytics.</p>
+
+        <h2>Fonts</h2>
+        <p>The typefaces load from Google Fonts, which receives your IP address when your browser requests them.</p>
+
+        <h2>Questions</h2>
+        <p>Write to <a href="mailto:hello@your-domain.com">hello@your-domain.com</a>.</p>
+
+        <p class="mono-label doc-updated">Last updated December 2026</p>
+      </div>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer doc-footer" data-pine>
+  <div class="footer-band footer-band--legal">
+    <div class="sheet-inner footer-legal-inner">
+      <div class="legal">
+        <p>© 2026 Anduril. All rights reserved. Transformation, mapped. The name is drawn from J.R.R. Tolkien's Middle-earth; this site is not affiliated with or endorsed by the Tolkien Estate or Middle-earth Enterprises.</p>
+        <p>Salesforce and MuleSoft are trademarks of Salesforce, Inc. Other product names are trademarks of their owners. Anduril is an independent consultancy and is not affiliated with or endorsed by Salesforce, Inc. or any other vendor named here.</p>
+      </div>
+      <div class="footer-end">
+        <p class="mono-label footer-sheet">Transformation, mapped.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

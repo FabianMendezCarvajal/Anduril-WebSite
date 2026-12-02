@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Dev-only module harness (spec 8). Not part of the build input. See src/dev/harness.js for the URL parameters. -->
+<html lang="en" class="js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>World harness</title>
+  <style>
+    :root { color-scheme: light; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #F4EFE4; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background: #0E2B23; color-scheme: dark; }
+    #world { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; z-index: 1; }
+    #world-labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+    #harness-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+    #harness-hud {
+      position: fixed; right: 8px; bottom: 8px; z-index: 4; max-width: 46ch; padding: 6px 8px;
+      font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #143D31;
+      background: rgba(233, 226, 208, .92); border: 1px solid #D3CAB4; white-space: pre-wrap;
+    }
+    #harness-hud .warn { color: #7A5D18; }
+    #harness-hud[hidden] { display: none; }
+    .harness-cross { position: absolute; width: 0; height: 0; }
+    .harness-cross::before, .harness-cross::after { content: ""; position: absolute; background: #FF0000; }
+    .harness-cross::before { left: -14px; top: 0; width: 28px; height: 1px; }
+    .harness-cross::after { left: 0; top: -14px; width: 1px; height: 28px; }
+    .harness-cross span { position: absolute; left: 8px; top: 6px; font: 10px/1 ui-monospace, monospace; color: #FF0000; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div id="world-labels" class="world-labels" aria-hidden="true"></div>
+  <div id="harness-overlay" aria-hidden="true"></div>
+  <div id="harness-hud" role="status"></div>
+  <script type="module" src="/src/dev/harness.js"></script>
+</body>
+</html>
