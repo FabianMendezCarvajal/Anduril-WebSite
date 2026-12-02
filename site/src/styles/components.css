@@ -1700,6 +1700,18 @@
 /* Near the right edge a label hangs to the left of its anchor (world/labels.js adds .is-flip): the rule follows it. */
 .world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
 .world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
+/* The active 04 waypoint's label (core/director.js .is-active: its leg card holds the reading line, or the leg is
+   hovered, focused or pointed at in the figure; review AD2-06) answers with its ring, in ink, never gilt: the rule
+   thickens to 1.5 px, the text takes the medium weight (DM Mono 500 keeps the advance, so the box keeps its size) and
+   the slip turns opaque. */
+.world-label.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  background: var(--paper);
+  border-left-width: 1.5px;
+  padding-left: 6.5px;
+}
+.world-label.is-active.is-flip { border-right-width: 1.5px; padding: 3px 6.5px 3px 8px; }
 /* A label moved clear of another (world/labels.js adds .has-leader and --leader) keeps its rule running to its anchor:
    a leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. Such labels
    paint beneath the others (the slips never overlap), so a leader that must pass a slip on a very small bezel goes
@@ -1716,14 +1728,19 @@
 }
 .world-label.has-leader.is-leader-up::before { top: auto; bottom: 100%; }
 .world-label.has-leader.is-flip::before { left: auto; right: -1px; }
+.world-label.is-active.has-leader::before { left: -1.5px; }
+.world-label.is-active.has-leader.is-flip::before { left: auto; right: -1.5px; }
 /* A label slid along its line to stay inside the free band (world/labels.js slide: the live time label beside a
-   pointer in the middle of a phone, or between the pointer and an open card) and a star tag in a centred spot
-   (ui/star-tags.js): no side rule, which would mark the wrong point. A short tick at the anchor's x runs from the box
-   to the anchor instead (below the box, or above it with .is-tick-up): --anchor-dx from the label's centre, --anchor-x
-   from the tag's left edge. */
+   pointer in the middle of a phone, or between the pointer and an open card), a label centred on its anchor
+   (.is-centred: the 03 service label, the 07 hill label, Sheet 10, the live time label over the look point; review
+   AD2-07) and a star tag in a centred spot (ui/star-tags.js): no side rule, which would mark nothing there. A short
+   tick at the anchor's x runs from the box to the anchor instead (below the box, or above it with .is-tick-up):
+   --anchor-dx from the label's centre (0 for a centred one), --anchor-x from the tag's left edge. */
 .world-label.is-slid,
+.world-label.is-centred,
 .star-tag.is-slid { border-left: 0; border-right: 0; padding-inline: 8px; }
 .world-label.is-slid::before,
+.world-label.is-centred::before,
 .star-tag.is-slid::before {
   content: "";
   position: absolute;
@@ -1734,7 +1751,12 @@
 }
 .star-tag.is-slid::before { left: var(--anchor-x, 50%); }
 .world-label.is-slid.is-tick-up::before,
+.world-label.is-centred.is-tick-up::before,
 .star-tag.is-slid.is-tick-up::before { top: auto; bottom: 100%; }
+/* Just below the horizon (the live time label at its calmAlt, a star tag in the below-horizon spot) hang the azimuth
+   ruler's ticks, the cardinal's 20 px one among them: there the slip is opaque, so none shows through it. */
+.world-label.is-turn.is-alt,
+.star-tag.is-below { background: var(--paper); }
 /* The cardinal letter over the horizon mark (E in the hero, W at 09): a bare ruler letter, no slip and no rule. */
 .world-label.is-cardinal {
   padding: 0 0 2px;
@@ -1744,6 +1766,7 @@
   letter-spacing: 0;
   color: var(--label);
 }
+.world-label.is-cardinal::before { content: none; }
 /* The live time while the visitor turns the sky (spec 4 #2, core/director.js): an ink slip like the others, never gilt.
    1.2 s after the last turn the director adds .is-fading and the compositor fades it, so the fade renders no frames;
    the director hides it 0.4 s later. Reduced motion never gets the class (it simply hides). */

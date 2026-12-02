@@ -37,14 +37,16 @@
 //   and the cardinal letter over the horizon mark with its long tick (review round 2: a tapped star's tag sat on the
 //   horizon, under the E). A star whose point lies under an occluder counts as out of view. Otherwise the tag tries
 //   right-above, left-above, right-below and left-below the star (12 px off), then centred above and below it (18 px
-//   off), then centred just below the horizon (8 px, or 24 px where the cardinal's tick hangs) for a low star (within
-//   64 px of the horizon) whose sky is all copy (on a phone the tag is wider than either side of most stars, and the
-//   note sits just above the horizon),
-//   and takes the first spot that stays inside the free viewport (16 px from the sides, the page gutter; 4 px below the
-//   header and above the bottom) and clears every occluder; when none does, it counts as out of view too, so a star
-//   focused from the panel shows its text in the panel. A centred tag is slid along its line to fit, so instead of its
-//   side rule (.is-slid drops it) a short tick at the star's x runs from the tag toward the star, stopping 9 px short
-//   (outside the ring): --anchor-x from the tag's left edge, --tick, .is-tick-up when it rises from the tag's top.
+//   off), then centred 8 px below the horizon for a low star whose sky is all copy (on a phone the tag is wider than
+//   either side of most stars, and the note sits just above the horizon). That last spot is taken only while the tag's
+//   tick to the star stays within two tag heights (42 px; review round 2: from a spot under the cardinal's tick it
+//   reached 71 px across the horizon), and its slip is opaque (.is-below), so it may cover the cardinal's tick and the
+//   ruler's ticks hanging there instead of stepping down under them. The tag takes the first spot that stays inside
+//   the free viewport (16 px from the sides, the page gutter; 4 px below the header and above the bottom) and clears
+//   every occluder; when none does, it counts as out of view too, so a star focused from the panel shows its text in
+//   the panel. A centred tag is slid along its line to fit, so instead of its side rule (.is-slid drops it) a short
+//   tick at the star's x runs from the tag toward the star, stopping 9 px short (outside the ring): --anchor-x from
+//   the tag's left edge, --tick, .is-tick-up when it rises from the tag's top.
 // - Work happens only when something changed: a pointer move or a tap, a camera change (f.cam), an observer change
 //   (time or place), a focus change, or a scroll while the desktop card is open. The frame path allocates nothing
 //   except the tag string and its tick's custom properties when they change (the open-star test counts the tag's
@@ -72,12 +74,12 @@ const CORNER_GAP = 12;        // a corner spot's offset from the star, CSS px
 const CENTRE_GAP = 18;        // a centred spot's offset from the star (its tick then stops RING_PX short of it)
 const RING_PX = 9;            // the hover ring's reach around the star, CSS px (world/stars.js)
 const HORIZON_PX = 6;         // the horizon line and its ruler ticks occupy this much above and below it
-const BELOW_HORIZON = [8, 24];   // the spots below the horizon: under the line, or under the cardinal's long tick
-const LOW_PX = 64;            // only a star this close above the horizon takes them (its tick stays short)
+const BELOW_PX = 8;           // the spot below the horizon: the tag's top this far under the line (an opaque slip)
 const CARDINAL_UP = 23;       // the cardinal letter rises this far above the horizon (offset 6 + its 17 px box)
 const CARDINAL_DOWN = 22;     // and its tick hangs this far below it
 const CARDINAL_HALF = 6;      // half the width kept clear around the letter and its tick
 const LINE_H = 21;            // the tag's height (one line of DM Mono 10.5 px, 1.4 line height, 3 px padding)
+const TICK_MAX = 2 * LINE_H;  // the below-horizon spot is taken only while its tick to the star stays this short
 const CHAR_W = 7.8;           // its advance per character (.14em tracking), plus PAD_W of padding and rule
 const PAD_W = 16;
 const D2R = Math.PI / 180;
@@ -194,7 +196,8 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   const isContent = isContentTarget;
 
   // Occluders: up to eight rects (x0, y0, x1, y1), each in viewport px (fixed) or document px (scrolls with the page),
-  // then up to two that follow the camera (viewport px, set by measureCamera()).
+  // then up to three that follow the camera (viewport px, set by measureCamera()): the horizon line, the cardinal
+  // letter and the cardinal's tick (CAM_TICK).
   const OCC_MAX = 8;
   const header = document.querySelector('.site-header');
   const heroCopy = document.querySelector('.hero-copy');
@@ -204,13 +207,15 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   const occ = new Float64Array(OCC_MAX * 4);
   const occFixed = new Uint8Array(OCC_MAX);
   let occCount = 0, occDirty = true, occScrolls = false, headerBottom = 0;
-  const camOcc = new Float64Array(2 * 4);
+  const CAM_TICK = 2;
+  const camOcc = new Float64Array(3 * 4);
   let camCount = 0, horizonY = NaN;
   const dirTmp = [0, 0, 0], projTmp = { x: 0, y: 0, visible: false };
   /** The frame the last tick passed in (its calm rects, labels and station), for the open-star test. */
   let lastF = null;
   // The spot findSpot() picked: its top-left and kind (1 corner, 2 centred above, 3 centred below, 4 below the horizon).
   let spotX = 0, spotY = 0;
+  let tagBelow = false;
 
   function addOcc(r, fixed, sy) {
     if (occCount >= OCC_MAX || r.width <= 0 || r.height <= 0) return;
@@ -255,7 +260,7 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   }
   /**
    * The occluders that follow the camera (no layout read): the horizon line with its ruler ticks, and the cardinal
-   * letter over the horizon mark with its long tick. Needs the world's projectDir.
+   * letter over the horizon mark and its long tick (two rects). Needs the world's projectDir.
    */
   function measureCamera(f) {
     camCount = 0; horizonY = NaN;
@@ -275,20 +280,26 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       const p = dirProjector(l.dir, projTmp);
       if (p.visible) {
         camOcc[4] = p.x - CARDINAL_HALF; camOcc[5] = horizonY - CARDINAL_UP;
-        camOcc[6] = p.x + CARDINAL_HALF; camOcc[7] = horizonY + CARDINAL_DOWN;
-        camCount = 2;
+        camOcc[6] = p.x + CARDINAL_HALF; camOcc[7] = horizonY;
+        camOcc[8] = p.x - CARDINAL_HALF; camOcc[9] = horizonY;
+        camOcc[10] = p.x + CARDINAL_HALF; camOcc[11] = horizonY + CARDINAL_DOWN;
+        camCount = 3;
       }
       break;
     }
   }
-  /** Does the viewport rect (x0, y0)-(x1, y1) touch an occluder? (A point when x0 = x1, y0 = y1.) */
-  function hitsOcc(x0, y0, x1, y1) {
+  /**
+   * Does the viewport rect (x0, y0)-(x1, y1) touch an occluder? (A point when x0 = x1, y0 = y1.) An opaque tag
+   * (overTick) may cover the cardinal's tick.
+   */
+  function hitsOcc(x0, y0, x1, y1, overTick = false) {
     const sy = occScrolls ? window.scrollY : 0;
     for (let k = 0; k < occCount; k++) {
       const o = k * 4, dy = occFixed[k] ? 0 : sy;
       if (x1 >= occ[o] && x0 <= occ[o + 2] && y1 >= occ[o + 1] - dy && y0 <= occ[o + 3] - dy) return true;
     }
     for (let k = 0; k < camCount; k++) {
+      if (overTick && k === CAM_TICK) continue;
       const o = k * 4;
       if (x1 >= camOcc[o] && x0 <= camOcc[o + 2] && y1 >= camOcc[o + 1] && y0 <= camOcc[o + 3]) return true;
     }
@@ -309,7 +320,7 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
    */
   function findSpot(sx, sy, w, h) {
     const minY = headerBottom + 4, lo = SIDE_PX, hi = vw - SIDE_PX;
-    for (let c = 0; c < 8; c++) {
+    for (let c = 0; c < 7; c++) {
       let x, y;
       if (c < 4) {
         x = c & 1 ? sx - CORNER_GAP - w : sx + CORNER_GAP;
@@ -318,10 +329,10 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
         x = Math.max(lo, Math.min(hi - w, sx - w / 2));
         if (c === 4) y = sy - CENTRE_GAP - h;
         else if (c === 5) y = sy + CENTRE_GAP;
-        else if (horizonY > sy && horizonY - sy <= LOW_PX) y = horizonY + BELOW_HORIZON[c - 6];
+        else if (horizonY > sy && horizonY + BELOW_PX - (sy + RING_PX) <= TICK_MAX) y = horizonY + BELOW_PX;
         else continue;
       }
-      if (x >= lo && x + w <= hi && y >= minY && y + h <= vh - 4 && !hitsOcc(x, y, x + w, y + h)) {
+      if (x >= lo && x + w <= hi && y >= minY && y + h <= vh - 4 && !hitsOcc(x, y, x + w, y + h, c === 6)) {
         spotX = x; spotY = y;
         return c < 4 ? 1 : c < 6 ? c - 2 : 4;
       }
@@ -497,11 +508,11 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     }
     // A centred tag: no side rule; a tick at the star's x, from the tag toward the star, stopping outside the ring.
-    const slid = kind > 1, up = kind > 2;
+    const slid = kind > 1, up = kind > 2, below = kind === 4;
     const tick = slid ? Math.max(0, up ? y - (s.y + RING_PX) : s.y - RING_PX - (y + h)) : 0;
-    if (slid !== tagSlid || up !== tagUp) {
-      tagSlid = slid; tagUp = up;
-      tag.className = 'star-tag' + (slid ? (up ? ' is-slid is-tick-up' : ' is-slid') : '');
+    if (slid !== tagSlid || up !== tagUp || below !== tagBelow) {
+      tagSlid = slid; tagUp = up; tagBelow = below;
+      tag.className = 'star-tag' + (slid ? (up ? ' is-slid is-tick-up' : ' is-slid') : '') + (below ? ' is-below' : '');
     }
     const ax = s.x - x;
     if (slid && !(Math.abs(ax - tagAx) <= 0.25 && Math.abs(tick - tagTick) <= 0.25)) {   // (NaN: the first write)

@@ -31,8 +31,11 @@
 // middle of a phone) it is centred on its anchor and slid along its line until it fits. A slid label (class is-slid)
 // has no side rule, since that would mark the wrong point: a short tick at the anchor's x runs from its box to the
 // anchor's y instead (--anchor-dx from the box's centre, --tick, is-tick-up when it rises from the box's top).
+// Centred labels (round 3, review AD2-07): a label placed with align x 0.5 and not slid (the 03 service label, the 07
+// hill label, the Sheet 10 label, the live time label over the look point) gets the class is-centred and the same tick,
+// at its centre, instead of a side rule that would mark nothing.
 // Collisions (review resp-02): labels are placed in candidate order (the FrameState's first). When a label's estimated
-// box overlaps one placed before it, one of the two moves up so its foot sits 2 px above the other's head (below it
+// box overlaps one placed before it (by more than 1 px), one of the two moves up so its foot sits 2 px above the other's head (below it
 // instead when that would leave the viewport): the new label, unless its rule (the edge at its anchor) runs through the
 // other label's box while the other's rule does not run through its own; then the earlier label moves and the new one
 // keeps its place (unless the earlier label would then overlap a third one). A moved label's rule keeps running to its
@@ -41,15 +44,24 @@
 // leader crosses the label it cleared. This happens where the bezel is small, e.g. 04's waypoint labels on a landscape
 // phone, where 03 FORGE's anchor lies under 02 CHART (round 2: the stacked label's rule no longer reached its
 // waypoint). Centred labels (align x 0.5) have no rule at their anchor and get no leader.
+// Known limit (round 3, v2-forge-568): on the smallest landscape phone (568 × 320) the bezel is too small for a clean
+// layout. 02 CHART's anchor lies under 01 SURVEY's box and 03 FORGE's under 02 CHART's, so SURVEY rises over CHART and
+// FORGE must rise too: CHART cannot rise over FORGE, since SURVEY already holds the row above and the header the one
+// above that, and a label below its anchor would cover the waypoints. FORGE's 23 px leader then passes under CHART's
+// slip (it paints beneath the others). Every rule still reaches its anchor. From 600 × 338 up the layout is clean (boxes
+// that only touch, within 1 px, no longer count as overlapping: at 600 × 338 and 620 × 350 01 SURVEY and 02 CHART did).
 // Calm rects (final regression pass): a spec with calmHide: true is hidden while its estimated box overlaps one of the
 // FrameState's calm rects (f.calm, viewport CSS px). The cardinal E uses it: on medium widths under about 860 px it
 // otherwise lands on the end of the hero's sky note, and on landscape phones between the hero's buttons. With calmAlt:
-// { offset, align } such a label first tries that second placement (e.g. below the horizon instead of above it) and is
-// hidden only when both lie under a calm rect: the live time label of "Turn the sky" (spec 4 #2) uses it, where the
-// hero's sky note sits just above the horizon, and so does the 07 hill label (it hangs right of its anchor instead of
-// centred over it, review round 2: at 1024 × 768 the centred label of hills 0 and 1 printed over the lede). calmPad
-// (CSS px) makes a calm rect count from that far around it: the time label keeps 8 px from the sky note, so on a phone
-// it never reads as a third line of the note.
+// { world?, offset, align } such a label first tries that second placement (e.g. below the horizon instead of above it;
+// with world, at another anchor) and is hidden only when both lie under a calm rect; at its calmAlt it gets the class
+// is-alt. The live time label of "Turn the sky" (spec 4 #2) uses it, where the hero's sky note sits just above the
+// horizon; so does the 07 hill label (it hangs right of its anchor instead of centred over it, review round 2: at
+// 1024 × 768 the centred label of hills 0 and 1 printed over the lede), and so do the 04 waypoint labels (round 3: on
+// medium widths the anchor of 01 SURVEY lies inside the copy column, so its label stands right over its waypoint, its
+// rule down to the ring, and hides where the waypoint itself is under the copy). calmPad (CSS px) makes a calm rect
+// count from that far around it: the time label keeps 8 px from the sky note, so on a phone it never reads as a third
+// line of the note.
 // Yielding (spec 4 #2): a spec with yields: true gives way to the labels placed before it: while its box overlaps one of
 // them it is hidden (its element given back) instead of either label moving. The cardinal E yields to the live time
 // label, which comes before it in f.labels and takes the horizon while the visitor turns the sky.
@@ -70,6 +82,9 @@ const LINE_PX = 21;
 const EDGE_PX = 8;
 /** Gap between two labels stacked to avoid an overlap, CSS px. */
 const STACK_GAP = 2;
+/** Estimated boxes that overlap by no more than this count as touching, CSS px (the 21 px estimate is 0.3 px taller
+ *  than the slip, so two slips stacked edge to edge, e.g. 01 SURVEY under 02 CHART at 620 × 350, would else collide). */
+const TOUCH_PX = 1;
 /** At most this many stacking moves per label and frame (the label set is small). */
 const STACK_TRIES = 4;
 
@@ -112,9 +127,12 @@ export function createLabels(ctx, el) {
    * @property {number} lead        leader length written to --leader (0: none)
    * @property {boolean} leadUp      the leader rises from the box's top (the label moved below its anchor)
    * @property {boolean} slid        centred and slid along its line (class is-slid: a tick at the anchor, no rule)
+   * @property {boolean} centred     centred on its anchor, not slid (class is-centred: the same tick, no rule)
+   * @property {boolean} ticked      slid or centred (--tick and --anchor-dx written)
    * @property {number} tick        that tick's length (--tick), CSS px
    * @property {boolean} tickUp      the tick rises from the box's top
    * @property {number} adx         the anchor's x from the box's centre (--anchor-dx), CSS px
+   * @property {boolean} alt         placed at its calmAlt (class is-alt)
    */
   /** @type {Slot[]} */
   const slots = [];
@@ -133,6 +151,7 @@ export function createLabels(ctx, el) {
   const plAx = new Float64Array(MAX_VISIBLE), plAy = new Float64Array(MAX_VISIBLE);
   const plFlip = new Uint8Array(MAX_VISIBLE);
   const plSlid = new Uint8Array(MAX_VISIBLE);   // centred and slid inside the free band (slide: true)
+  const plAlt = new Uint8Array(MAX_VISIBLE);    // placed at its calmAlt (class is-alt)
   const boxL = new Float64Array(MAX_VISIBLE), boxT = new Float64Array(MAX_VISIBLE);
   const boxW = new Float64Array(MAX_VISIBLE), boxH = new Float64Array(MAX_VISIBLE);
   const plY0 = new Float64Array(MAX_VISIBLE);   // the anchor point's y before any stacking move (the leader's end)
@@ -156,7 +175,7 @@ export function createLabels(ctx, el) {
     const slot = {
       el: e, id: null, text: '', x: NaN, y: NaN, ax: 0, ay: 1, shown: false, used: 0,
       signed: false, gilt: false, extra: '', flipped: false, lead: 0, leadUp: false,
-      slid: false, tick: 0, tickUp: false, adx: 0,
+      slid: false, centred: false, ticked: false, tick: 0, tickUp: false, adx: 0, alt: false,
     };
     slots.push(slot);
     return slot;
@@ -199,9 +218,17 @@ export function createLabels(ctx, el) {
   /**
    * Place candidate k: offset and alignment (the spec's, or those of `alt`, its calmAlt), mirrored away from a viewport
    * edge the label would cross (or, with slide, kept inside the free band), and its estimated box (no layout read).
+   * An alt with its own world point moves the anchor there (candX / candY); false when that point cannot be shown.
    */
   function place(k, alt) {
     const spec = candSpec[k];
+    const aw = alt && alt.world;
+    if (aw && aw.length >= 3) {
+      ctx.projectPoint(aw[0], aw[1], aw[2], proj);
+      if (!proj.visible || proj.x !== proj.x || proj.y !== proj.y) return false;
+      candX[k] = proj.x; candY[k] = proj.y;
+    }
+    plAlt[k] = alt ? 1 : 0;
     const al = (alt || spec).align, o = (alt || spec).offset;
     let ax = al ? +al[0] || 0 : 0, ay = al ? (al[1] == null ? 1 : +al[1] || 0) : 1;
     let dx = o ? +o[0] || 0 : 0, dy = o ? +o[1] || 0 : 0;
@@ -226,14 +253,15 @@ export function createLabels(ctx, el) {
     // is-flip: the label hangs to the left of its anchor (edge-flipped, or aligned so), its rule on the right edge.
     plX[k] = x; plY[k] = y; plY0[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = ax > 0.5 ? 1 : 0; plSlid[k] = slid;
     boxL[k] = x - ax * bw; boxT[k] = y - ay * bh; boxW[k] = bw; boxH[k] = bh;
+    return true;
   }
 
   /** The first shown candidate in [0, last] other than c whose box overlaps c's, or -1. */
   function hitOf(c, last) {
     for (let j = 0; j <= last; j++) {
       if (j === c || candSlot[j] < 0) continue;
-      if (boxL[c] < boxL[j] + boxW[j] && boxL[j] < boxL[c] + boxW[c] &&
-          boxT[c] < boxT[j] + boxH[j] && boxT[j] < boxT[c] + boxH[c]) return j;
+      if (boxL[c] < boxL[j] + boxW[j] - TOUCH_PX && boxL[j] < boxL[c] + boxW[c] - TOUCH_PX &&
+          boxT[c] < boxT[j] + boxH[j] - TOUCH_PX && boxT[j] < boxT[c] + boxH[c] - TOUCH_PX) return j;
     }
     return -1;
   }
@@ -305,31 +333,35 @@ export function createLabels(ctx, el) {
       if (ay0 > bottom + 0.5) lead = ay0 - bottom;
       else if (ay0 < top - 0.5) { lead = top - ay0; leadUp = true; }
     }
-    // A slid label: no rule; a tick at the anchor's x, from its box to the anchor's y.
-    const slid = plSlid[k] === 1;
+    // A slid label (is-slid) or a centred one (align x 0.5, is-centred): no side rule; a tick at the anchor's x, from
+    // its box to the anchor's y.
+    const slid = plSlid[k] === 1, centred = !slid && ax === 0.5, ticked = slid || centred, alt = plAlt[k] === 1;
     let tick = 0, tickUp = false;
-    if (slid) {
+    if (ticked) {
       const y0 = candY[k];
       if (y0 > bottom + 0.5) tick = y0 - bottom;
       else if (y0 < top - 0.5) { tick = top - y0; tickUp = true; }
     }
     if (signed !== slot.signed || gilt !== slot.gilt || extra !== slot.extra || flipped !== slot.flipped
-        || (lead > 0) !== (slot.lead > 0) || leadUp !== slot.leadUp || slid !== slot.slid || tickUp !== slot.tickUp) {
+        || (lead > 0) !== (slot.lead > 0) || leadUp !== slot.leadUp || slid !== slot.slid || centred !== slot.centred
+        || tickUp !== slot.tickUp || alt !== slot.alt) {
       slot.signed = signed; slot.gilt = gilt; slot.extra = extra; slot.flipped = flipped; slot.leadUp = leadUp;
-      slot.slid = slid; slot.tickUp = tickUp;
+      slot.slid = slid; slot.centred = centred; slot.tickUp = tickUp; slot.alt = alt;
       slot.el.className = BASE_CLASS + (signed ? ' is-signed' : '') + (gilt ? ' is-gilt' : '') + (flipped ? ' is-flip' : '')
         + (lead > 0 ? (leadUp ? ' has-leader is-leader-up' : ' has-leader') : '')
-        + (slid ? (tickUp ? ' is-slid is-tick-up' : ' is-slid') : '') + (extra ? ` ${extra}` : '');
+        + (slid ? ' is-slid' : centred ? ' is-centred' : '') + (tickUp ? ' is-tick-up' : '') + (alt ? ' is-alt' : '')
+        + (extra ? ` ${extra}` : '');
     }
     if (Math.abs(lead - slot.lead) > MOVE_EPS || (lead === 0) !== (slot.lead === 0)) {
       slot.lead = lead;
       if (lead > 0) slot.el.style.setProperty('--leader', `${lead.toFixed(2)}px`);
       else slot.el.style.removeProperty('--leader');
     }
-    const adx = slid ? candX[k] - x : 0;
-    if (Math.abs(tick - slot.tick) > MOVE_EPS || Math.abs(adx - slot.adx) > MOVE_EPS || (tick === 0) !== (slot.tick === 0)) {
-      slot.tick = tick; slot.adx = adx;
-      if (slid) {
+    const adx = ticked ? candX[k] - x : 0;
+    if (Math.abs(tick - slot.tick) > MOVE_EPS || Math.abs(adx - slot.adx) > MOVE_EPS || (tick === 0) !== (slot.tick === 0)
+        || ticked !== slot.ticked) {
+      slot.tick = tick; slot.adx = adx; slot.ticked = ticked;
+      if (ticked) {
         slot.el.style.setProperty('--tick', `${tick.toFixed(2)}px`);
         slot.el.style.setProperty('--anchor-dx', `${adx.toFixed(2)}px`);
       } else {
@@ -388,8 +420,7 @@ export function createLabels(ctx, el) {
       let drop = false;
       const pad = spec.calmPad > 0 ? spec.calmPad : 0;
       if (spec.calmHide && underCalm(f, c, pad)) {
-        if (spec.calmAlt) place(c, spec.calmAlt);
-        drop = !spec.calmAlt || underCalm(f, c, pad);
+        drop = !spec.calmAlt || !place(c, spec.calmAlt) || underCalm(f, c, pad);
       }
       if (!drop && spec.yields && hitOf(c, c - 1) >= 0) drop = true;
       if (drop) { slots[candSlot[c]].used = 0; candSlot[c] = -1; continue; }
@@ -415,7 +446,8 @@ export function createLabels(ctx, el) {
      * @param {{ text: string, world?: number[], dir?: number[], offset?: number[], visible?: boolean,
      *           signed?: boolean, gilt?: boolean, className?: string, align?: number[], flip?: boolean,
      *           width?: number, height?: number, x?: number, slide?: boolean, maxX?: number, calmHide?: boolean,
-     *           calmAlt?: { offset?: number[], align?: number[] }, calmPad?: number, yields?: boolean }} spec
+     *           calmAlt?: { world?: number[], offset?: number[], align?: number[] }, calmPad?: number,
+     *           yields?: boolean }} spec
      */
     set(id, spec) {
       if (disposed) return;
