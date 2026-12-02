@@ -8,6 +8,7 @@
 //   observer.onChange((sky, reason) => …);           // reason: 'time' | 'place' | 'tick' (the 30 s refresh)
 //   observer.stepHours(1); observer.now(); observer.setPlace(4.711, -74.0721, 'manual');
 //   caption.textContent = observer.caption();        // 'Tue 1 Dec 2026, 21:14 · Bogotá (approx.) · 4.7° N, 74.1° W · …'
+//   observer.localTime();                            // '21:14': the local time at the observer, as the caption gives it
 
 import {
   D2R, R2D, julianDate, localSiderealTime, obliquity, sunPosition, moonPosition,
@@ -152,6 +153,17 @@ export function formatCaption(st, opts = {}) {
 }
 
 /**
+ * The local time at the observer, 'HH:MM', from the same values as the caption: the place's local mean time where the
+ * caption shows one (a manual or studio place an hour or more from the visitor's clock), else the visitor's clock.
+ * @param {SkyState} st
+ * @param {{ timeZone?: string }} [opts]
+ */
+export function formatObserverTime(st, opts = {}) {
+  const lmt = st.source === 'manual' || st.source === 'studio' ? formatLocalMeanTime(st.date, st.lonDeg, opts.timeZone) : '';
+  return lmt || formatDateTime(st.date, opts.timeZone).slice(-5);
+}
+
+/**
  * The Sun's ecliptic longitude (radians) at 00:00 UTC on the 1st of each month of `year`.
  * @param {number} year
  * @param {Float32Array} [out]
@@ -211,6 +223,7 @@ function localZone() {
  *   useStudio: () => boolean,
  *   setDate: (date: Date|string|number|null) => void,
  *   caption: () => string,
+ *   localTime: () => string,
  *   onChange: (fn: (sky: SkyState, reason: 'time'|'place'|'tick') => void) => () => void,
  *   dispose: () => void,
  * }}
@@ -348,6 +361,9 @@ export function createObserver(opts = {}) {
     },
     caption() {
       return formatCaption(st, { timeZone });
+    },
+    localTime() {
+      return formatObserverTime(st, { timeZone });
     },
     onChange(fn) {
       subs.push(fn);

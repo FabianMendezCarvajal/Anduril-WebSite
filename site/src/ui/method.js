@@ -14,6 +14,11 @@
 // bearing link sets store.legFocus (-1..4; a store field this module adds, -1 at init): the director highlights that
 // waypoint (the active ring) without touching the scroll-driven signing. Focus that arrives by pointer (no
 // :focus-visible) does not count, so a clicked ledger link never pins a waypoint while the wheel scrolls on.
+// The pointer on waypoint k in the 3D figure (point(k), from ui/figure-pointer.js, spec 4 #15) sets legFocus exactly as
+// hovering leg card k does, and marks that card of the visible route .leg.is-pointed (a class, never focus);
+// point(-1) clears it as leaving the card does. activate(k) (a click or tap on waypoint k) scrolls leg card k into view
+// through scrollTo when it is not wholly on screen (core/scroll.js inView) and focuses it (focusTarget); the tab and
+// the hash are left as they are.
 //
 // "Start this route" ([data-start-route="<id>"]) presets the 09 select #f-focus (and fires its change event, so
 // ui/contact.js inks the focus leg), then, through scrollTo when given, scrolls to the form (#survey-form) so the preset
@@ -29,11 +34,12 @@
 //   const method = initMethod({ store, scrollTo: scroll.scrollTo, onLayoutChange: scroll.remeasure });
 //   each tick: method.frame(f);
 //   method.select('crm' | 1, { focus?: boolean, hash?: boolean });   method.destroy();
+//   method.point(k);   method.activate(k);   // from ui/figure-pointer.js (k = leg 0..4; point(-1) clears)
 //
 // Store fields written: route (0..5), legFocus (-1..4). Read: route, reducedMotion.
 
 import { SERVICES } from '../world/layout.js';
-import { focusTarget } from '../core/scroll.js';
+import { focusTarget, inView } from '../core/scroll.js';
 
 const reducedMq = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,13 +63,15 @@ export function parseMethodHash(hash) {
  *   select: (route: string | number, opts?: { focus?: boolean, hash?: boolean }) => void,
  *   frame: (f: import('../core/frame.js').FrameState) => void,
  *   readonly route: number,
+ *   point: (k: number) => void,
+ *   activate: (k: number) => void,
  *   destroy: () => void,
  * }}
  */
 export function initMethod({ store, scrollTo, onLayoutChange, root = document } = {}) {
   const tablist = root.querySelector('#route-tabs');
   const tabs = tablist ? Array.from(tablist.querySelectorAll('[role="tab"]')) : [];
-  if (!tabs.length) return { select() {}, frame() {}, get route() { return 0; }, destroy() {} };
+  if (!tabs.length) return { select() {}, frame() {}, get route() { return 0; }, point() {}, activate() {}, destroy() {} };
   const ac = new AbortController();
   const on = { signal: ac.signal };
   const reduced = () => !!(store && store.get().reducedMotion) || reducedMq();
@@ -77,6 +85,7 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
 
   let current = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
   let lastActive = -2, lastBits = -1;   // leg classes applied to the current panel
+  let pointed = -1;                      // the waypoint the pointer is on in the 3D figure (point())
 
   function scrollToTarget(el, immediate = reduced()) {
     if (!el) return;
@@ -85,7 +94,11 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
   }
 
   function clearLegs(i) {
-    for (const leg of legs[i] || []) leg.classList.remove('is-active', 'is-signed');
+    for (const leg of legs[i] || []) leg.classList.remove('is-active', 'is-signed', 'is-pointed');
+  }
+  function markPointed() {
+    const list = legs[current] || [];
+    for (let k = 0; k < list.length; k++) list[k].classList.toggle('is-pointed', k === pointed);
   }
 
   /** Select tab position i (the store's route index maps through routeOf). */
@@ -106,6 +119,7 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
     if (hash && location.hash !== `#route-${id}`) history.replaceState(history.state, '', `#route-${id}`);
     if (changed) {
       lastActive = -2; lastBits = -1;
+      if (pointed >= 0) markPointed();
       if (typeof onLayoutChange === 'function') onLayoutChange();
     }
     if (store && store.get().route !== routeOf[i]) store.set({ route: routeOf[i] });
@@ -212,6 +226,21 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
   return {
     select,
     get route() { return routeOf[current]; },
+    point(k) {
+      const next = k >= 0 && k < 5 ? k : -1;
+      if (next === pointed) return;
+      const prev = pointed;
+      pointed = next;
+      markPointed();
+      if (next >= 0) setLegFocus(next);
+      else clearLegFocus(prev);
+    },
+    activate(k) {
+      const leg = legs[current][k];
+      if (!leg) return;
+      focusTarget(leg);   // first, so the card's scroll margins are those of a focusable target ([tabindex])
+      if (!inView(leg)) scrollToTarget(leg);
+    },
     frame(f) {
       const m = f && f.method;
       if (!m) return;

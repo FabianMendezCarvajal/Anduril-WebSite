@@ -390,6 +390,10 @@ main {
 }
 .rose-handle:active { cursor: grabbing; }
 
+/* The figure answers back (spec 4 #15): ui/figure-pointer.js sets html.figure-hit while the pointer is on a 03 marker,
+   an 04 waypoint or an 07 hill; the section under the pointer inherits the cursor. */
+:root.figure-hit { cursor: pointer; }
+
 /* --------------------------------------------------------------------------
    Footer: pine-deep in both themes, three bands
    -------------------------------------------------------------------------- */

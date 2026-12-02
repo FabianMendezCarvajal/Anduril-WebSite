@@ -825,8 +825,10 @@
 .route-row-toggle::before { content: "+"; }
 .route-row[open] .route-row-toggle::before { content: "\2212"; }
 .route-row-summary:hover .route-row-name,
+.route-row.is-pointed .route-row-name,
 .route-row[open] .route-row-name { transform: translateX(4px); }
-.route-row-summary:hover .route-row-toggle { border-color: var(--ink); }
+.route-row-summary:hover .route-row-toggle,
+.route-row.is-pointed .route-row-toggle { border-color: var(--ink); }
 .route-row[open] .route-row-toggle { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .route-row[open] .route-row-summary .sym,
 .route-row.is-active .route-row-summary .sym { color: var(--gilt-text); }
@@ -1016,9 +1018,11 @@
 }
 .leg:hover,
 .leg:focus-within,
-.leg.is-active { border-color: var(--ink-2); }
+.leg.is-active,
+.leg.is-pointed { border-color: var(--ink-2); }
 .leg:hover::before,
-.leg.is-active::before { transform: scale(1.25); }
+.leg.is-active::before,
+.leg.is-pointed::before { transform: scale(1.25); }
 /* Signed waypoint: a filled disc inside a ring (ui/method.js adds .is-signed). */
 .leg.is-signed::before {
   background: var(--ink);
@@ -1270,7 +1274,8 @@
 .survey-row:hover .survey-name,
 .survey-row:focus-visible .survey-name,
 .survey-row:focus-within .survey-name,
-.survey-row.is-focus .survey-name { text-decoration: underline 1px var(--gilt-text); text-underline-offset: .25em; }
+.survey-row.is-focus .survey-name,
+.survey-row.is-pointed .survey-name { text-decoration: underline 1px var(--gilt-text); text-underline-offset: .25em; }
 
 /* Try mode: ui/survey.js sets data-mode="own" on #survey-card. */
 #survey-card[data-mode="own"] .survey-bar,
@@ -1716,6 +1721,13 @@
   font-size: 11px;
   letter-spacing: 0;
   color: var(--label);
+}
+/* The live time while the visitor turns the sky (spec 4 #2, core/director.js): an ink slip like the others, never gilt.
+   1.2 s after the last turn the director adds .is-fading and the compositor fades it, so the fade renders no frames;
+   the director hides it 0.4 s later. Reduced motion never gets the class (it simply hides). */
+.world-label.is-turn.is-fading {
+  opacity: 0;
+  transition: opacity .36s var(--ease);
 }
 
 /* ==========================================================================

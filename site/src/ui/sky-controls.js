@@ -22,7 +22,14 @@
 //   studio), debounced; never on the 30 s refresh, and not for the slider, whose aria-valuetext already speaks.
 // Drag to turn the sky: a horizontal drag on .sky-drag (the hero's right half) or on the fallback planisphere
 // canvas#sky-fallback turns time by 2 minutes per CSS px (right = later). It claims the gesture only when it is
-// x-dominant after 8 px (touch-action: pan-y keeps vertical scrolling native).
+// x-dominant after 8 px (touch-action: pan-y keeps vertical scrolling native), so a tap never turns the sky (a tap
+// near a named star shows its tag: ui/star-tags.js). Nothing here calls preventDefault on pointerdown.
+// The live time on the sky (spec 4 #2): every turn by the visitor (a claimed drag move, the slider, PageUp / PageDown,
+// ±1 h, Now; never the 30 s tick or a change of place) edits store.skyTurn in place and touches it: seq + 1, text
+// '+3 H · 05:00 · SUN −12°' (formatOffset, or NOW; observer.localTime(), the local time the caption gives; the Sun's
+// altitude in whole degrees, true minus) and x, the pointer's viewport x during a drag, else -1. The director turns it
+// into one projected, aria-hidden label near the horizon that fades out 1.2 s after the last turn (core/director.js).
+// The caption and #sky-announce stay the accessible readout.
 // Escape inside the open panel closes it and returns focus to its summary.
 // The drag hint (p.sky-hint, "Drag the sky · turn the hours", review art-11): the first time the visitor turns the sky
 // (a claimed drag, the slider, ±1 h or Now) this module adds html.sky-hint-used, which fades the hint out, and stores
@@ -36,7 +43,9 @@
 //   copy and the open card, as a fraction of the width (measured on toggle and resize, never per frame): the director
 //   moves the hero's look direction there, so the eastern horizon is not hidden behind the card. On a bottom sheet,
 //   store.skyPanelTop is the sheet's top edge (viewport CSS px): the director lowers the horizon to just above it.
-//   Both are 0 when they do not apply (medium, the 2D fallback).
+//   Both are 0 when they do not apply (medium, the 2D fallback). store.skyPanelLeft is the open card's left edge
+//   (viewport CSS px; wide and medium, 0 for a sheet or a closed panel): the live time label of the slider and the
+//   buttons hangs just left of it.
 // - A bottom sheet (the open panel is position: fixed) sets html.sky-open: the hero copy fades and gives up its calm
 //   rect (core/scroll.js; onLayoutChange re-measures), and the whole hero above the sheet turns the sky. The sheet
 //   closes when the page scrolls more than 0.3 · innerHeight from where it opened, when keyboard focus leaves it for
@@ -65,6 +74,7 @@ import { formatStarDetail } from './star-tags.js';
 import { formatOffset } from './header.js';
 
 const MIN_ALT = (5 * Math.PI) / 180;   // spec 4 #4: altitude > 5°
+const R2D = 180 / Math.PI;
 const MAX_STARS = 8;
 const DRAG_HOURS_PER_PX = 2 / 60;     // 1 px = 2 min
 const CLAIM_PX = 8;
@@ -198,6 +208,18 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
 
   const offObserver = observer.onChange((sky, reason) => sync(reason));
 
+  // --- the live time on the sky (spec 4 #2) ---------------------------------------------------------------------------
+  /** The visitor turned the sky: store.skyTurn (edited in place) gets the label text and the pointer's x (-1: none). */
+  function turned(x) {
+    const t = store ? store.get().skyTurn : null;
+    if (!t) return;
+    const sky = observer.get(), alt = Math.round(sky.sun.alt * R2D);
+    t.text = `${(formatOffset(sky.offsetHours) || 'Now').toUpperCase()} · ${observer.localTime()} · SUN ${alt < 0 ? '−' : ''}${Math.abs(alt)}°`;
+    t.x = x;
+    t.seq++;
+    store.touch('skyTurn');
+  }
+
   // --- the drag hint: gone after the first turn of the sky in this session ----------------------------------------------
   const html = document.documentElement;
   function hintUsed() {
@@ -207,7 +229,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
   }
 
   if (time) {
-    time.addEventListener('input', () => { hintUsed(); observer.setOffsetHours(+time.value); }, on);
+    time.addEventListener('input', () => { hintUsed(); observer.setOffsetHours(+time.value); turned(-1); }, on);
     // Ticks skipped the value text while focused: bring it up to date once focus leaves (nobody hears it then).
     time.addEventListener('blur', () => time.setAttribute('aria-valuetext', observer.caption()), on);
     time.addEventListener('keydown', (e) => {
@@ -215,11 +237,12 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       e.preventDefault();
       hintUsed();
       observer.setOffsetHours(Math.round(observer.get().offsetHours) + (e.key === 'PageUp' ? 24 : -24));
+      turned(-1);
     }, on);
   }
-  if (back) back.addEventListener('click', () => { hintUsed(); observer.stepHours(-1); announceSoon(); }, on);
-  if (fwd) fwd.addEventListener('click', () => { hintUsed(); observer.stepHours(1); announceSoon(); }, on);
-  if (nowBtn) nowBtn.addEventListener('click', () => { hintUsed(); observer.now(); announceSoon(); }, on);
+  if (back) back.addEventListener('click', () => { hintUsed(); observer.stepHours(-1); turned(-1); announceSoon(); }, on);
+  if (fwd) fwd.addEventListener('click', () => { hintUsed(); observer.stepHours(1); turned(-1); announceSoon(); }, on);
+  if (nowBtn) nowBtn.addEventListener('click', () => { hintUsed(); observer.now(); turned(-1); announceSoon(); }, on);
 
   if (placeForm && lat && lon) {
     const clear = (el) => () => el.setCustomValidity('');
@@ -377,15 +400,19 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     const open = panel.open;
     const wasSheet = sheet;
     sheet = open && getComputedStyle(panel).position === 'fixed';
-    let sx = 0, top = 0;
+    let sx = 0, top = 0, left = 0;
     if (open && sheet) top = panel.getBoundingClientRect().top;
-    else if (open && store.get().layout === 'wide' && body && heroCopy) {
-      const copyRight = heroCopy.getBoundingClientRect().right, cardLeft = body.getBoundingClientRect().left;
-      if (cardLeft > copyRight) sx = (copyRight + cardLeft) / 2 / window.innerWidth;
+    else if (open && body) {
+      const cardLeft = body.getBoundingClientRect().left;
+      left = Math.max(0, Math.min(cardLeft, panel.getBoundingClientRect().left));
+      if (store.get().layout === 'wide' && heroCopy) {
+        const copyRight = heroCopy.getBoundingClientRect().right;
+        if (cardLeft > copyRight) sx = (copyRight + cardLeft) / 2 / window.innerWidth;
+      }
     }
     const st = store.get();
-    if (st.skyPanelOpen !== open || st.skyPanelSx !== sx || st.skyPanelTop !== top) {
-      store.set({ skyPanelOpen: open, skyPanelSx: sx, skyPanelTop: top });
+    if (st.skyPanelOpen !== open || st.skyPanelSx !== sx || st.skyPanelTop !== top || st.skyPanelLeft !== left) {
+      store.set({ skyPanelOpen: open, skyPanelSx: sx, skyPanelTop: top, skyPanelLeft: left });
     }
     if (sheet !== wasSheet) {
       if (sheet) {
@@ -493,6 +520,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       }
       e.preventDefault();
       observer.setOffsetHours(g.off + (e.clientX - g.x) * DRAG_HOURS_PER_PX);
+      turned(e.clientX);
     }, on);
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return;
@@ -530,7 +558,7 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       if (panel) panel.classList.remove('is-tucked');
       if (offLayout) offLayout();
       if (html.classList.contains('sky-open')) { html.classList.remove('sky-open'); if (typeof onLayoutChange === 'function') onLayoutChange(); }
-      if (store && store.get().skyPanelOpen) store.set({ skyPanelOpen: false, skyPanelSx: 0, skyPanelTop: 0 });
+      if (store && store.get().skyPanelOpen) store.set({ skyPanelOpen: false, skyPanelSx: 0, skyPanelTop: 0, skyPanelLeft: 0 });
       created.forEach((el) => el.remove());
     },
   };

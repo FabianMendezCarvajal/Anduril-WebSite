@@ -7,7 +7,9 @@ sheets 01 to 09. The page is drawn over the real sky above the visitor, right no
 Scrolling the page is a bearing traverse. Sheet 01 faces east and each sheet turns the view 22.5° along the Sun's path;
 Sheet 09 faces west, where the long gilt point of the rose lies on the ground and points at the horizon. In the
 footer, the rose rises into the mark. Each sheet makes one quiet gesture that helps the copy, such as the misregistered
-plate on 02, a bearing per service on 03, the five waypoints of the method on 04 and the survey hills on 07.
+plate on 02, a bearing per service on 03, the five waypoints of the method on 04 and the survey hills on 07. Those
+figures answer back: point at a marker, a waypoint or a hill and its row in the copy responds; click or tap it to go
+there.
 
 All copy is real, selectable HTML. The canvas is decoration (`aria-hidden`), and the page is complete without it.
 
@@ -62,8 +64,8 @@ src/core/                  state store, scroll (Lenis on wheel only), director (
 src/astro/                 astronomy (sidereal time, Sun, Moon, horizon frame), the star catalogue decoder, the observer
 src/world/                 Three.js: sky, Milky Way, stars, constellation figures, Sun and Moon, ground and contours,
                            the compass instrument, markers, projected labels; one shared GLSL chunk
-src/ui/                    theme, header and readout, sky controls, star tags, tabs, survey, rose drag, contact form,
-                           Plain map switch and the 2D planisphere fallback
+src/ui/                    theme, header and readout, sky controls, star tags, the figure pointer (03, 04, 07), tabs,
+                           survey, rose drag, contact form, Plain map switch and the 2D planisphere fallback
 src/styles/                tokens (day/night via @property), base, layout, components, fallbacks, print
 src/data/sky-data.js       generated star catalogue (do not edit; see tools/make_sky_data.py)
 docs/design-spec.md        the full design and build spec

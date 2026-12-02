@@ -15,7 +15,7 @@
 //   5. createWorld compiles every shader before its first frame; the first rendered frame adds html.world-ready, so
 //      the canvas fades in over 400 ms above the CSS poster, and the first-load intro (once per session) starts.
 // The loop (spec 7.8) runs on core/ticker.js, one requestAnimationFrame loop with gsap.ticker's clock (it replaced GSAP,
-// review perf-06): scroll → director → header → method legs → world → star tags → rose.
+// review perf-06): scroll → director → header → method legs → world → star tags → rose → figure pointer.
 // It does nothing while the page is hidden, and the world renders only frames whose state changed. Ticks that render
 // nothing feed quality.idle() (the governor's display cadence); a devicePixelRatio change re-sizes the world.
 //
@@ -36,6 +36,7 @@ import { initTheme } from './ui/theme.js';
 import { initHeader } from './ui/header.js';
 import { initSkyControls, computeNamedStars } from './ui/sky-controls.js';
 import { initStarTags } from './ui/star-tags.js';
+import { initFigurePointer } from './ui/figure-pointer.js';
 import { initMarquee } from './ui/marquee.js';
 import { initSymptoms } from './ui/symptoms.js';
 import { initRoutes } from './ui/routes.js';
@@ -130,6 +131,8 @@ const symptoms = initSymptoms({ store });
 const routes = initRoutes({ store, scrollTo, onLayoutChange: remeasure });
 const method = initMethod({ store, scrollTo, onLayoutChange: remeasure });
 const survey = initSurvey({ store, scrollTo, onLayoutChange: remeasure });
+// The 3D figure of 03, 04 and 07 answers the pointer through those rows (spec 4 #15).
+const figure = initFigurePointer({ observer, routes, method, survey, projectPoint: null });
 const rose = initRoseDrag({ store, projectRose: null });
 const contact = initContact({ store, scrollTo, onLayoutChange: remeasure });
 const fallbackSky = initFallbackSky({ store, observer });
@@ -228,6 +231,7 @@ ticker.add((time, deltaMs) => {
   if (!rendered) quality.idle(Math.max(deltaMs, 0));
   tags.frame(f);
   rose.frame(f);
+  figure.frame(f);
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { ticker.sleep(); quality.pause(); }
@@ -240,6 +244,7 @@ let booting = false;
 function setProjectors(w) {
   tags.setProjector(w ? w.projectNamedStars : null);
   rose.setProjector(w ? w.projectRose : null);
+  figure.setProjector(w ? w.projectPoint : null);
   sky.setStarSource(w ? w.projectNamedStars : catalogStars);
 }
 
@@ -328,7 +333,7 @@ window.addEventListener('resize', () => {
 if (import.meta.env.DEV || params.has('debug')) {
   window.__anduril = {
     store, observer, quality, rig, scroll, director, theme, header, sky, tags, marquee, symptoms, routes, method,
-    survey, rose, contact, fallbackSky, plain,
+    survey, figure, rose, contact, fallbackSky, plain,
     get world() { return world; },
     get f() { return director.f; },
   };

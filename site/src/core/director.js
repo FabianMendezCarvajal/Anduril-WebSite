@@ -20,6 +20,15 @@
 // direction moves to the free band beside the open card on wide (store.skyPanelSx), and on a narrow bottom sheet the
 // horizon is lowered to just above the sheet's top (store.skyPanelTop). Both blend out with the 01 → 01b turn (by
 // 1 - w) before the rig's damping, which eases them in and out.
+// The live time on the sky (spec 4 #2): each turn by the visitor (store.skyTurn, ui/sky-controls.js: a new seq) shows
+// one projected label, its text as given ('+3 H · 05:00 · SUN −12°'), just above the horizon while the hero holds
+// (index 0, w < 0.5): during a drag at the pointer's x (a pinned x on the horizon line), hanging toward the look point,
+// i.e. into the open band and away from an open card; for the slider and the buttons over the look point where the sky
+// is open beside the card (wide) or above the narrow sheet, else hanging left from just beside the open card
+// (store.skyPanelLeft, medium). It is ink, never gilt; under a calm rect it drops just below the horizon (labels.js
+// calmAlt), and hides when both spots are; the cardinal E yields to it. It holds 1.2 s after the last turn, then gets
+// .is-fading (CSS fades it) and is hidden 0.4 s later: two rendered frames, nothing in between. Reduced motion: hidden
+// at 1.2 s, no fade.
 // No three.js import and no allocation per frame (label texts are cached strings, rebuilt only when their value
 // changes).
 
@@ -42,6 +51,9 @@ const SIGN_AT = 0.85;             // 04 a leg is signed once the reading line pa
 const LOOP_VH = 0.25;             // 04 the loop draws over this much reading travel after Keep is signed
 const SHEET_HORIZON_GAP = 12;     // 01 narrow: CSS px between the horizon and the top of the open sky sheet
 const SHEET_SY_MIN = 0.12;        // 01 narrow: the lowest look-point fraction the sheet may ask for
+const TURN_HOLD_S = 1.2;          // 01 the live time label holds this long after the last turn of the sky
+const TURN_FADE_S = 0.4;          // then fades (CSS, components.css .world-label.is-fading) and is hidden after this
+const TURN_CARD_GAP = 12;         // 01 CSS px between that label and the open card's left edge
 
 /** Projected label texts (DM Mono, uppercase; components.css .world-label). */
 const SERVICE_LABEL = ['TRANSFORMATION', 'CRM', 'DATA & ANALYTICS', 'CUSTOM', 'INTEGRATIONS', 'MANAGED SERVICES'];
@@ -119,9 +131,16 @@ export function createDirector({ store, rig }) {
   const labelSheet10 = { id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false };
   // The cardinal letter over the horizon mark the view faces: E in the hero, W at 09, where the long gilt point and its
   // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal). It
-  // gives way under a calm rect (labels.js calmHide): the hero's sky note at medium widths, the buttons on landscape phones.
-  const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, calmHide: true, visible: false };
-  f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10, labelCardinal];
+  // gives way under a calm rect (labels.js calmHide): the hero's sky note at medium widths, the buttons on landscape phones;
+  // and it yields to the live time label (labels.js yields), which comes before it.
+  const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, calmHide: true, yields: true, visible: false };
+  // The live time while the visitor turns the sky (spec 4 #2): above the horizon, or just below it under a calm rect.
+  const labelTurn = {
+    id: 'turn', text: '', dir: DIR_E, x: NaN, offset: [0, -6], align: [0, 1], className: 'is-turn',
+    calmHide: true, calmAlt: { offset: [0, 8], align: [0, 0] }, visible: false,
+  };
+  let turnSeq = 0, turnAt = -Infinity;
+  f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10, labelTurn, labelCardinal];
   let labelSide = 0;
   const serviceText = new Array(6).fill('');
   let hillTextK = -1, hillTextV = -1;
@@ -411,6 +430,22 @@ export function createDirector({ store, rig }) {
     }
     labelSheet10.visible = idx >= 9 && K.done > 0.95 && f.footer < 0.3;
     labelSheet10.gilt = false;
+    // The live time on the sky: placed when a turn comes in, then held, faded and hidden by the clock alone.
+    const turnSt = st.skyTurn;
+    if (turnSt && turnSt.seq !== turnSeq) {
+      turnSeq = turnSt.seq;
+      turnAt = t;
+      labelTurn.text = turnSt.text;
+      let x = NaN, ax = 0.5;                             // over the look point (where the E stands)
+      if (turnSt.x >= 0) { x = turnSt.x; ax = x > f.cam.sx * S.vw ? 1 : 0; }
+      else if (st.skyPanelLeft > 0 && !(st.skyPanelSx > 0)) { x = st.skyPanelLeft - TURN_CARD_GAP; ax = 1; }
+      labelTurn.x = x;
+      labelTurn.align[0] = ax;
+      labelTurn.calmAlt.align[0] = ax;
+    }
+    const turnAge = t - turnAt;
+    labelTurn.visible = idx === 0 && w < 0.5 && turnAge < TURN_HOLD_S + (reduced ? 0 : TURN_FADE_S);
+    labelTurn.className = labelTurn.visible && turnAge >= TURN_HOLD_S ? 'is-turn is-fading' : 'is-turn';
     // Cardinal letter: E while the hero holds (after the intro), W while 09 holds; the Sheet 10 label takes its place.
     if (idx === 0 && w < 0.5 && f.intro >= 1) { labelCardinal.text = 'E'; labelCardinal.dir = DIR_E; labelCardinal.visible = true; }
     else if (idx === 9 && f.footer < 0.3 && !labelSheet10.visible) { labelCardinal.text = 'W'; labelCardinal.dir = DIR_W; labelCardinal.visible = true; }

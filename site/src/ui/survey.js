@@ -5,6 +5,11 @@
 //   store.survey.focus (-1..4). The row gets .is-focus; in the fallback map, svg.survey-map gets .has-focus and the
 //   hill g.survey-hill[data-dim] gets .is-focus (CSS dims the others). The director inks that hill in 3D and shows its
 //   label ('DATA QUALITY · 41').
+//   The pointer on hill k in the 3D figure (point(k), from ui/figure-pointer.js, spec 4 #15) counts as hovering row k
+//   (row hover first, then the figure, then keyboard focus): the same store field and .is-focus, plus .is-pointed on the
+//   row (a class, never focus); point(-1) clears it. activate(k) (a click or tap on hill k) focuses row k (in try mode
+//   its range, which holds the tab order then) and scrolls the row into view through scrollTo when it is not wholly on
+//   screen (core/scroll.js inView).
 // - Try mode: #survey-try (aria-pressed) sets data-mode="own" on #survey-card. CSS swaps each bar and <data> for the
 //   row's native input.survey-range (0..100, step 1, labelled by the dimension name) and output.survey-output
 //   (aria-live="off" in index.html: the range speaks its own value, so the output would repeat it), and shows
@@ -30,11 +35,13 @@
 // Signature (wired by main.js):
 //   import { initSurvey } from './ui/survey.js';
 //   const survey = initSurvey({ store, scrollTo: scroll.scrollTo, onLayoutChange: scroll.remeasure });
+//   survey.point(k);   survey.activate(k);   // from ui/figure-pointer.js (k = data-dim 0..4; point(-1) clears)
 //   survey.destroy();
 //
 // Options: { store, scrollTo?: (target: Element, opts: { immediate: boolean }) => void, onLayoutChange?: () => void }.
 
 import { SURVEY_EXAMPLE } from '../world/layout.js';
+import { focusTarget, inView } from '../core/scroll.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SIGMA = 38.8;      // map units (index.html's static rings use the same)
@@ -73,11 +80,11 @@ export function readingSentence(names, scores) {
  *   onLayoutChange?: () => void,
  *   root?: ParentNode,
  * }} opts
- * @returns {{ redraw: () => void, destroy: () => void }}
+ * @returns {{ redraw: () => void, point: (k: number) => void, activate: (k: number) => void, destroy: () => void }}
  */
 export function initSurvey({ store, scrollTo, onLayoutChange, root = document } = {}) {
   const card = root.querySelector('#survey-card');
-  if (!card) return { redraw() {}, destroy() {} };
+  if (!card) return { redraw() {}, point() {}, activate() {}, destroy() {} };
   const ac = new AbortController();
   const on = { signal: ac.signal };
   const rows = Array.from(card.querySelectorAll('.survey-row[data-dim]'));
@@ -163,11 +170,14 @@ export function initSurvey({ store, scrollTo, onLayoutChange, root = document } 
   }
 
   // --- focus ---------------------------------------------------------------------------------------------------------------
-  let hovered = -1, focused = -1;
+  let hovered = -1, focused = -1, pointed = -1;
   function applyFocus() {
-    const f = hovered >= 0 ? hovered : focused;
+    const f = hovered >= 0 ? hovered : pointed >= 0 ? pointed : focused;
     const s = state();
-    rows.forEach((r, i) => r.classList.toggle('is-focus', dims[i] === f));
+    rows.forEach((r, i) => {
+      r.classList.toggle('is-focus', dims[i] === f);
+      r.classList.toggle('is-pointed', dims[i] === pointed && pointed >= 0);
+    });
     if (map) {
       map.classList.toggle('has-focus', f >= 0);
       hills.forEach((g, i) => { if (g) g.classList.toggle('is-focus', dims[i] === f); });
@@ -258,10 +268,25 @@ export function initSurvey({ store, scrollTo, onLayoutChange, root = document } 
 
   return {
     redraw,
+    point(k) {
+      const next = dims.indexOf(k) >= 0 ? k : -1;
+      if (next !== pointed) { pointed = next; applyFocus(); }
+    },
+    activate(k) {
+      const i = dims.indexOf(k);
+      if (i < 0) return;
+      const row = rows[i];
+      // In try mode the rows leave the tab order and the ranges take it: focus the range there.
+      focusTarget(card.dataset.mode === 'own' && ranges[i] ? ranges[i] : row);
+      if (inView(row)) return;
+      const immediate = reduced();
+      if (typeof scrollTo === 'function') scrollTo(row, { immediate });
+      else row.scrollIntoView({ behavior: immediate ? 'auto' : 'smooth', block: 'start' });
+    },
     destroy() {
       ac.abort();
       if (ro) { ro.disconnect(); ro = null; }
-      rows.forEach((r) => r.classList.remove('is-focus'));
+      rows.forEach((r) => r.classList.remove('is-focus', 'is-pointed'));
       if (map) { map.classList.remove('has-focus', 'is-compact'); map.style.removeProperty('--u'); sizePeaks(PEAK_UNITS); }
     },
   };

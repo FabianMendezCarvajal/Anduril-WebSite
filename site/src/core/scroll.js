@@ -10,6 +10,8 @@
 //   the form's success or error, the hero sky panel); onMenu → scroll.lock(open).
 //   focusTarget(el) (exported): move keyboard focus to where an in-page jump landed, without a second (native) scroll
 //   that would fight Lenis. Every handler that prevents a link's default and scrolls itself calls it (review int-01).
+//   inView(el, box?) (exported): is `box` (default el) wholly on screen inside el's scroll margins, i.e. below the
+//   header offset and above the foot mat? ui/figure-pointer.js's targets scroll their row only when it is not.
 //
 // Lenis (spec 6.11): wheel smoothing only (`smoothWheel`, never `syncTouch`), created only for a fine pointer without
 // reduced motion and destroyed / recreated live when either changes. With Lenis on, same-page anchor links and
@@ -91,6 +93,19 @@ export function focusTarget(el) {
   if (!el.matches(FOCUSABLE)) el.setAttribute('tabindex', '-1');
   // Through the prototype: on a <form>, `el.focus` can be a control named "focus" (the 09 form's select is).
   HTMLElement.prototype.focus.call(el, { preventScroll: true });
+}
+
+/**
+ * Is `box` wholly on screen between `el`'s scroll-margin-top (the header offset, base.css) and the window's foot less
+ * its scroll-margin-bottom (the foot mat)? Layout read: call it on a user action, never in the frame loop.
+ * @param {Element} el    the element a jump would scroll to (its scroll margins apply)
+ * @param {Element} [box] the element that must fit (default el; e.g. an opened row around its summary)
+ */
+export function inView(el, box = el) {
+  if (!(el instanceof Element) || !(box instanceof Element)) return false;
+  const cs = getComputedStyle(el), r = box.getBoundingClientRect();
+  return r.top >= (parseFloat(cs.scrollMarginTop) || 0)
+    && r.bottom <= window.innerHeight - (parseFloat(cs.scrollMarginBottom) || 0);
 }
 
 /**
