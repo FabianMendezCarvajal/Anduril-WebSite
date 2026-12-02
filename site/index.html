@@ -67,7 +67,7 @@
 
     // First-load intro (once per session, from the hero, motion allowed): decided before first paint, so the poster
     // never paints a horizon rule that the intro would erase and redraw from E. main.js removes the class whenever
-    // the intro will not play or the 3D does not come, so the poster's rule returns.
+    // the intro will not play, once it has played or was skipped, and when the 3D does not come, so the rule returns.
     try {
       var calm = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var seen = false;

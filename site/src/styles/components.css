@@ -1683,6 +1683,19 @@
 /* Near the right edge a label hangs to the left of its anchor (world/labels.js adds .is-flip): the rule follows it. */
 .world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
 .world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
+/* A label moved clear of another (world/labels.js adds .has-leader and --leader) keeps its rule running to its anchor:
+   a leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. */
+.world-label.has-leader::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  height: var(--leader, 0px);
+  border-left: inherit;
+  border-right: inherit;
+}
+.world-label.has-leader.is-leader-up::before { top: auto; bottom: 100%; }
+.world-label.has-leader.is-flip::before { left: auto; right: -1px; }
 /* The cardinal letter over the horizon mark (E in the hero, W at 09): a bare ruler letter, no slip and no rule. */
 .world-label.is-cardinal {
   padding: 0 0 2px;

@@ -6,7 +6,7 @@
 //   const world = await createWorld({ canvas, labelsEl, store, observer, quality });
 //   each tick: world.frame(frameState);                                 // renders only when something changed
 //   on resize: world.resize();                                          // measures the canvas, applies the touch rule
-//   Plain map: world.dispose();
+//   Plain map: world.dispose();                                         // every GL object it made, three's own included
 //
 // Module contract (spec 7.3). Every 3D module exports one factory `create<Name>(ctx)` returning:
 //   { object3d, parent: 'eq'|'scene', update(t, dt, f), setTheme(n), setQuality?(q), dispose() }
@@ -107,6 +107,34 @@ function writeLosses(n) {
   try { sessionStorage.setItem(STORAGE.glLosses, String(n)); } catch (e) { /* storage blocked */ }
 }
 
+// three's WebGLRenderer makes GL objects for itself (WebGLState's four 1 × 1 placeholder textures and three scratch
+// framebuffers) when it is constructed and again on a context restore, and renderer.dispose() never deletes them. The
+// canvas and its context outlive the renderer (main.js reuses them for the next world after a Plain map round trip), so
+// createWorld records them and dispose() deletes them (review perf-04).
+const GL_PAIRS = [
+  ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer'], ['createRenderbuffer', 'deleteRenderbuffer'],
+  ['createBuffer', 'deleteBuffer'], ['createVertexArray', 'deleteVertexArray'],
+];
+
+/**
+ * Record every GL object created on `gl` into `into` (flat: deleteName, object, …) until the returned stop() runs. The
+ * create methods are shadowed on this context instance only; the prototype is untouched.
+ * @param {WebGL2RenderingContext} gl
+ * @param {Array} into
+ * @returns {() => void} stop
+ */
+function recordGL(gl, into) {
+  const proto = Object.getPrototypeOf(gl);
+  for (const [create, del] of GL_PAIRS) {
+    gl[create] = function () {
+      const o = proto[create].apply(gl, arguments);
+      if (o) into.push(del, o);
+      return o;
+    };
+  }
+  return () => { for (const [create] of GL_PAIRS) delete gl[create]; };
+}
+
 /**
  * @typedef {object} WorldContext   (spec 7.3) built once and passed to every module factory
  * @property {typeof THREE} THREE         world/three.js namespace
@@ -178,9 +206,11 @@ function writeLosses(n) {
  * @property {() => void} invalidate
  * @property {() => {calls:number,triangles:number,points:number,renders:number,dpr:number,tier:string}} info
  * @property {(opts?: {releaseContext?: boolean}) => void} dispose
- *           Release modules, listeners and the renderer, and shrink the canvas's drawing buffer to 1 × 1 (the canvas
- *           and its context can be reused by the next createWorld). releaseContext instead forces the WebGL context
- *           loss (the canvas can then not be reused: replace it before creating a new world).
+ *           Release modules, listeners and the renderer, delete the GL objects three's renderer made for itself (its
+ *           placeholder textures and scratch framebuffers, which renderer.dispose() keeps), and shrink the canvas's
+ *           drawing buffer to 1 × 1 (the canvas and its context can be reused by the next createWorld, and a Plain map
+ *           round trip returns to the same live GL object counts; review perf-04). releaseContext instead forces the
+ *           WebGL context loss (the canvas can then not be reused: replace it before creating a new world).
  */
 export async function createWorld(opts) {
   const canvas = opts.canvas;
@@ -193,6 +223,17 @@ export async function createWorld(opts) {
 
   // --- renderer (spec 2.3) -------------------------------------------------------------------------------------
   let renderer;
+  /** GL objects three's renderer made for itself (flat: deleteName, object, …); deleted by dispose(). */
+  const own = [];
+  let stopRecording = null;
+  // three asks the canvas for its context inside the constructor and creates its own objects right after: shadow
+  // getContext on this canvas for the constructor's duration so they are recorded from the first one.
+  const getContext = Object.getPrototypeOf(canvas).getContext;
+  canvas.getContext = function () {
+    const gl = getContext.apply(canvas, arguments);
+    if (gl && !stopRecording) stopRecording = recordGL(gl, own);
+    return gl;
+  };
   try {
     renderer = new WebGLRenderer({
       canvas,
@@ -206,6 +247,9 @@ export async function createWorld(opts) {
   } catch (e) {
     if (ownObserver) observer.dispose();
     throw new Error(`createWorld: WebGL2 unavailable (${e && e.message ? e.message : e})`);
+  } finally {
+    delete canvas.getContext;
+    if (stopRecording) { stopRecording(); stopRecording = null; }
   }
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NoToneMapping;
@@ -475,6 +519,12 @@ export async function createWorld(opts) {
     // the restore (when three has re-initialised its managers) would touch objects of the old context.
     unmountAll();
     if (labels) { try { labels.dispose(); } catch (err) { /* ignore */ } labels = null; }
+    // The same for the renderer's own objects (review perf-04). three makes new ones in its restore handler, which runs
+    // before ours (it was registered first): record from now until onContextRestored.
+    const gl = renderer.getContext();
+    for (let i = 0; i < own.length; i += 2) gl[own[i]](own[i + 1]);
+    own.length = 0;
+    if (!stopRecording) stopRecording = recordGL(gl, own);
     if (html) html.classList.add('world-lost');
     if (losses >= 2) {
       permanentLoss = true;
@@ -484,6 +534,7 @@ export async function createWorld(opts) {
     if (typeof opts.onLost === 'function') opts.onLost(losses);
   }
   async function onContextRestored() {
+    if (stopRecording) { stopRecording(); stopRecording = null; }
     if (disposed || permanentLoss) return;
     // three re-initialises its GL state on restore; mount every module afresh so all GPU resources are recreated.
     mountAll();
@@ -627,6 +678,11 @@ export async function createWorld(opts) {
     if (labels) { try { labels.dispose(); } catch (e) { /* ignore */ } labels = null; }
     renderer.renderLists.dispose();
     renderer.dispose();
+    // And what three made for itself (review perf-04). On a lost context these deletes are silent no-ops.
+    if (stopRecording) { stopRecording(); stopRecording = null; }
+    const gl = renderer.getContext();
+    for (let i = 0; i < own.length; i += 2) gl[own[i]](own[i + 1]);
+    own.length = 0;
     // The context outlives the renderer (it belongs to the canvas, which main.js reuses for the next world). Shrink
     // its drawing buffer so a visitor who turned the 3D off does not keep a full-size (MSAA) framebuffer allocated; the
     // next createWorld's first resize() restores the size (its `sized` starts false).

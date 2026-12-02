@@ -48,7 +48,7 @@
 }
 /* When the first-load intro will play (decided before first paint by the head script), the poster holds no rule: the
    intro draws the horizon outward from E, so a rule painted first would vanish and redraw. main.js removes the class
-   whenever the intro will not play or the 3D does not come. */
+   whenever the intro will not play, once it has played or was skipped, and when the 3D does not come or goes. */
 :root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::before,
 :root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::after { opacity: 0; }
 
@@ -599,6 +599,10 @@ main {
 
   /* 09: the pine panel runs edge to edge after its plate. */
   .sheet--contact .contact-panel { margin-inline: calc(-1 * var(--margin)); }
+  /* 09's anchor lands its plate where the narrow 09 lens centres the rose (core/camera-rig.js narrow09Sy: plate top =
+     (sy - 0.21) × the canvas height = 128 px, at least 11 % and at most 21 % of it), not at the 72 px anchor offset,
+     which left the rose's near tip about 30 px inside the opaque pine panel (review resp-13). */
+  #contact { scroll-margin-top: max(var(--anchor-offset), clamp(11lvh, 128px, 21lvh)); }
 
   .footer-links-inner { row-gap: 32px; }
   .footer-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }

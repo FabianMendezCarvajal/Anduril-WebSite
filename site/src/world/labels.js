@@ -21,10 +21,15 @@
 // Edges: a label that would run past the viewport edge flips to the other side of its anchor (offset and alignment
 // mirrored) and gets the class is-flip. Its size is estimated from the text length in the .world-label type (DM Mono
 // 10.5 px, .14em tracking), or given as spec.width, so no layout is read; flip: false turns this off.
-// Collisions (review resp-02): labels are placed in candidate order (the FrameState's first). A label whose estimated box
-// overlaps one placed before it moves up, so its foot sits 2 px above the other label's head (below it instead when
-// that would leave the viewport); its rule still hangs from the label's left edge. This happens where the bezel is
-// small, e.g. 04's waypoint labels on a landscape phone.
+// Collisions (review resp-02): labels are placed in candidate order (the FrameState's first). When a label's estimated
+// box overlaps one placed before it, one of the two moves up so its foot sits 2 px above the other's head (below it
+// instead when that would leave the viewport): the new label, unless its rule (the edge at its anchor) runs through the
+// other label's box while the other's rule does not run through its own; then the earlier label moves and the new one
+// keeps its place. A moved label's rule keeps running to its anchor as a leader below (or above) its box: the class
+// has-leader (plus is-leader-up) and the custom property --leader (CSS px), drawn by components.css. Choosing the label
+// whose leader stays clear means no leader crosses the label it cleared. This happens where the bezel is small, e.g.
+// 04's waypoint labels on a landscape phone, where 03 FORGE's anchor lies under 02 CHART (round 2: the stacked label's
+// rule no longer reached its waypoint). Centred labels (align x 0.5) have no rule at their anchor and get no leader.
 // Calm rects (final regression pass): a spec with calmHide: true is hidden while its estimated box overlaps one of the
 // FrameState's calm rects (f.calm, viewport CSS px). The cardinal E uses it: on medium widths under about 860 px it
 // otherwise lands on the end of the hero's sky note, and on landscape phones between the hero's buttons.
@@ -81,6 +86,8 @@ export function createLabels(ctx, el) {
    * @property {boolean} gilt
    * @property {string} extra
    * @property {boolean} flipped     hangs to the left of its anchor (edge flip)
+   * @property {number} lead        leader length written to --leader (0: none)
+   * @property {boolean} leadUp      the leader rises from the box's top (the label moved below its anchor)
    */
   /** @type {Slot[]} */
   const slots = [];
@@ -100,6 +107,7 @@ export function createLabels(ctx, el) {
   const plFlip = new Uint8Array(MAX_VISIBLE);
   const boxL = new Float64Array(MAX_VISIBLE), boxT = new Float64Array(MAX_VISIBLE);
   const boxW = new Float64Array(MAX_VISIBLE), boxH = new Float64Array(MAX_VISIBLE);
+  const plY0 = new Float64Array(MAX_VISIBLE);   // the anchor point's y before any stacking move (the leader's end)
   const proj = { x: 0, y: 0, visible: false };
   let frameNo = 0;
   let shown = 0;
@@ -119,7 +127,7 @@ export function createLabels(ctx, el) {
     el.appendChild(e);
     const slot = {
       el: e, id: null, text: '', x: NaN, y: NaN, ax: 0, ay: 1, shown: false, used: 0,
-      signed: false, gilt: false, extra: '', flipped: false,
+      signed: false, gilt: false, extra: '', flipped: false, lead: 0, leadUp: false,
     };
     slots.push(slot);
     return slot;
@@ -173,24 +181,51 @@ export function createLabels(ctx, el) {
       if ((top < EDGE_PX && ay > 0.5) || (top + bh > vh - EDGE_PX && ay < 0.5)) { ay = 1 - ay; dy = -dy; }
     }
     const x = candX[k] + dx, y = candY[k] + dy;
-    plX[k] = x; plY[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = flipped ? 1 : 0;
+    plX[k] = x; plY[k] = y; plY0[k] = y; plAx[k] = ax; plAy[k] = ay; plFlip[k] = flipped ? 1 : 0;
     boxL[k] = x - ax * bw; boxT[k] = y - ay * bh; boxW[k] = bw; boxH[k] = bh;
   }
 
-  /** Move candidate k clear of the shown candidates placed before it (stacked above them, or below near the top). */
+  /** The first shown candidate in [0, last] other than c whose box overlaps c's, or -1. */
+  function hitOf(c, last) {
+    for (let j = 0; j <= last; j++) {
+      if (j === c || candSlot[j] < 0) continue;
+      if (boxL[c] < boxL[j] + boxW[j] && boxL[j] < boxL[c] + boxW[c] &&
+          boxT[c] < boxT[j] + boxH[j] && boxT[j] < boxT[c] + boxH[c]) return j;
+    }
+    return -1;
+  }
+
+  /** Does candidate c's rule (its box edge at the anchor; none for a centred label) run through j's box columns? */
+  function ruleCrosses(c, j) {
+    const ax = plAx[c];
+    if (ax !== 0 && ax !== 1) return false;
+    const r = boxL[c] + ax * boxW[c];
+    return r > boxL[j] && r < boxL[j] + boxW[j];
+  }
+
+  /** Move candidate c clear of j: its foot STACK_GAP above j's head, or below j where that would leave the viewport. */
+  function lift(c, j) {
+    let top = boxT[j] - STACK_GAP - boxH[c];
+    if (top < EDGE_PX) top = boxT[j] + boxH[j] + STACK_GAP;
+    plY[c] += top - boxT[c];
+    boxT[c] = top;
+  }
+
+  /**
+   * Clear candidate k of the shown candidates placed before it. Normally k moves; when k's rule runs through the other
+   * label and the other's rule does not run through k, the other moves instead (then clear of every placed label,
+   * k included), so no leader crosses the label it cleared.
+   */
   function unstack(k) {
     for (let t = 0; t < STACK_TRIES; t++) {
-      let hit = -1;
-      for (let j = 0; j < k; j++) {
-        if (candSlot[j] < 0) continue;
-        if (boxL[k] < boxL[j] + boxW[j] && boxL[j] < boxL[k] + boxW[k] &&
-            boxT[k] < boxT[j] + boxH[j] && boxT[j] < boxT[k] + boxH[k]) { hit = j; break; }
+      const j = hitOf(k, k - 1);
+      if (j < 0) return;
+      if (ruleCrosses(k, j) && !ruleCrosses(j, k)) {
+        lift(j, k);
+        for (let u = 0; u < STACK_TRIES; u++) { const i = hitOf(j, k); if (i < 0) break; lift(j, i); }
+      } else {
+        lift(k, j);
       }
-      if (hit < 0) return;
-      let top = boxT[hit] - STACK_GAP - boxH[k];
-      if (top < EDGE_PX) top = boxT[hit] + boxH[hit] + STACK_GAP;
-      plY[k] += top - boxT[k];
-      boxT[k] = top;
     }
   }
 
@@ -217,10 +252,24 @@ export function createLabels(ctx, el) {
     // Classes: is-signed (CSS tick), is-gilt, is-flip (the label hangs to the left of its anchor: the rule moves to
     // the right edge), plus the spec's own.
     const signed = !!spec.signed, gilt = !!spec.gilt, extra = spec.className || '';
-    if (signed !== slot.signed || gilt !== slot.gilt || extra !== slot.extra || flipped !== slot.flipped) {
-      slot.signed = signed; slot.gilt = gilt; slot.extra = extra; slot.flipped = flipped;
+    // Leader: a label moved clear of another keeps its rule running from its box to the anchor's y (labels with their
+    // rule at the anchor only: align x 0 or 1).
+    let lead = 0, leadUp = false;
+    if (ax === 0 || ax === 1) {
+      const top = y - ay * boxH[k], bottom = top + boxH[k], ay0 = plY0[k];
+      if (ay0 > bottom + 0.5) lead = ay0 - bottom;
+      else if (ay0 < top - 0.5) { lead = top - ay0; leadUp = true; }
+    }
+    if (signed !== slot.signed || gilt !== slot.gilt || extra !== slot.extra || flipped !== slot.flipped
+        || (lead > 0) !== (slot.lead > 0) || leadUp !== slot.leadUp) {
+      slot.signed = signed; slot.gilt = gilt; slot.extra = extra; slot.flipped = flipped; slot.leadUp = leadUp;
       slot.el.className = BASE_CLASS + (signed ? ' is-signed' : '') + (gilt ? ' is-gilt' : '') + (flipped ? ' is-flip' : '')
-        + (extra ? ` ${extra}` : '');
+        + (lead > 0 ? (leadUp ? ' has-leader is-leader-up' : ' has-leader') : '') + (extra ? ` ${extra}` : '');
+    }
+    if (Math.abs(lead - slot.lead) > MOVE_EPS || (lead === 0) !== (slot.lead === 0)) {
+      slot.lead = lead;
+      if (lead > 0) slot.el.style.setProperty('--leader', `${lead.toFixed(2)}px`);
+      else slot.el.style.removeProperty('--leader');
     }
     if (Math.abs(x - slot.x) > MOVE_EPS || Math.abs(y - slot.y) > MOVE_EPS || ax !== slot.ax || ay !== slot.ay || !slot.shown) {
       slot.x = x; slot.y = y; slot.ax = ax; slot.ay = ay;
@@ -261,7 +310,8 @@ export function createLabels(ctx, el) {
       slots[pick].used = frameNo;
     }
 
-    // 4. Place the shown labels in order, clear of the ones before them; write them and hide the rest.
+    // 4. Place the shown labels in order, clear of the ones before them (which may move an earlier one); then write
+    //    them and hide the rest.
     shown = 0;
     for (let c = 0; c < n; c++) {
       if (candSlot[c] < 0) continue;
@@ -269,6 +319,9 @@ export function createLabels(ctx, el) {
       // A calmHide label under a calm rect gives its element back (hidden below) and is skipped by later unstacks.
       if (candSpec[c].calmHide && underCalm(f, c)) { slots[candSlot[c]].used = 0; candSlot[c] = -1; continue; }
       unstack(c);
+    }
+    for (let c = 0; c < n; c++) {
+      if (candSlot[c] < 0) continue;
       write(slots[candSlot[c]], candSpec[c], c);
       shown++;
     }

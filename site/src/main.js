@@ -3,7 +3,8 @@
 // Boot order (spec 5.3):
 //   1. The inline head script has already set the theme, the plain-map flag, `js`, `no-webgl` from a WebGL2 probe, and
 //      `intro-planned` when the first-load intro will play (the poster then paints no horizon rule for it to erase;
-//      this module removes the class when the intro will not play or the 3D does not come).
+//      this module removes the class when the intro will not play, once it has played or was skipped, and when the 3D
+//      does not come or goes, so the poster's rule is back wherever the poster shows again, e.g. after a context loss).
 //   2. CSS and fonts load; the H1 is the LCP.
 //   3. This module initialises the UI: store, observer, scroll mapping, camera rig, director, every ui/* module.
 //      The page is complete and interactive from here on, with or without the 3D world; the header readout ticks
@@ -155,8 +156,10 @@ const introWanted = !store.get().reducedMotion
   && window.scrollY < innerHeight * 0.25
   && (!location.hash || location.hash === '#top');
 director.planIntro(introWanted);
-// The head script hid the poster's horizon rule for a planned intro; give it back when the intro will not play.
+// The head script hid the poster's horizon rule for a planned intro; give it back when the intro will not play, and
+// (in the loop) once it has played or was skipped.
 if (!introWanted) html.classList.remove('intro-planned');
+let introPlannedClass = introWanted && html.classList.contains('intro-planned');
 const INTRO_SKIP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
 function skipIntro() {
   director.skipIntro();
@@ -210,6 +213,7 @@ ticker.add((time, deltaMs) => {
   scroll.raf(time * 1000);
   const S = scroll.sample();
   const f = director.frame(time, dt, S);
+  if (introPlannedClass && f.intro >= 1) { introPlannedClass = false; html.classList.remove('intro-planned'); }
   header.frame(f);
   method.frame(f);
   let rendered = false;
