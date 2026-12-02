@@ -77,7 +77,7 @@ void main(){
   p.y = -p.y;                                   // y up, like the camera's up axis
   float d = length(p);
   float n = nightAt(alt01(vAlt));
-  float fade = vFade * dotCalm(calmMask());
+  float fade = vFade * dotCalm(calmMask()) * uInkGain;   // 50 % under prefers-contrast: more
   float R = vR;
   vec4 col;
 

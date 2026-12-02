@@ -69,7 +69,7 @@ tools/                     screenshot, acceptance-matrix and pixel-check scripts
 
 Rendering is a single pass with hand-written shaders and no lights, textures, post-processing or model files, in about seven
 draw calls. It renders only when something changes. Three quality tiers set the faintest star drawn (magnitude 6.0, 5.5
-or 4.8) and the pixel budget. A governor steps down when frames run long.
+or 5.2), the Milky Way's day stipple (off on the low tier, which keeps the night haze) and the pixel budget. A governor steps down when frames run long.
 
 ### Fallbacks and accessibility
 

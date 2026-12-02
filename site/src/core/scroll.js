@@ -7,7 +7,9 @@
 //   const scroll = createScroll({ store, canvas });
 //   each tick (gsap ticker, spec 7.8): scroll.raf(timeMs); const sample = scroll.sample();
 //   UI callbacks: scrollTo(targetEl, { immediate }) and remeasure() (03 details toggles, 04 tab changes, 07 try mode,
-//   the form's success or error); onMenu → scroll.lock(open).
+//   the form's success or error, the hero sky panel); onMenu → scroll.lock(open).
+//   focusTarget(el) (exported): move keyboard focus to where an in-page jump landed, without a second (native) scroll
+//   that would fight Lenis. Every handler that prevents a link's default and scrolls itself calls it (review int-01).
 //
 // Lenis (spec 6.11): wheel smoothing only (`smoothWheel`, never `syncTouch`), created only for a fine pointer without
 // reduced motion and destroyed / recreated live when either changes. With Lenis on, same-page anchor links and
@@ -18,7 +20,8 @@
 // document.fonts.ready; and every remeasure() call):
 //   anchors A0..A10   tops of [data-station="0".."10"] in document px; in the narrow layout a section's .plate when it
 //                     has one (spec 5.1: the camera reaches the station when the plate's top passes the reading line)
-//   calm              every [data-calm] element's document rect
+//   calm              every [data-calm] element's document rect; empty for the hero copy's calm rects while the
+//                     narrow sky sheet is open (html.sky-open: the copy fades so the sky behind it can be seen)
 //   pine              every [data-pine] element's document rect (raw: world/index.js insets them by 24 px)
 //   window            #rose-window's document rect
 //   copyRight[i]      the right edge of station i's [data-copy] column (viewport px), for the camera auto-fit
@@ -70,6 +73,22 @@ const DEBOUNCE_MS = 100;
 
 const rect = () => ({ x0: 0, y0: 0, x1: 0, y1: 0 });
 
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
+
+/**
+ * Move keyboard focus to `el` where an in-page jump landed, like a native fragment navigation would: an element that
+ * is not focusable gets tabindex="-1" first, and focus never scrolls (the caller has already scrolled, through Lenis or
+ * natively; a focus scroll would fight it). The next Tab then continues from the destination instead of jumping back
+ * to the link. After a mouse click the target gets no :focus-visible ring (the browser's heuristic), so callers may
+ * call it for every activation.
+ * @param {Element|null} el
+ */
+export function focusTarget(el) {
+  if (!(el instanceof HTMLElement)) return;
+  if (!el.matches(FOCUSABLE)) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+}
+
 /**
  * Create the scroll mapping.
  * @param {{
@@ -105,6 +124,8 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
   const plateEls = stationEls.map((el) => (el ? el.querySelector(':scope > .plate') : null));
   const copyEls = stationEls.map((el) => (el ? el.querySelector('[data-copy]') : null));
   const calmEls = Array.from(doc.querySelectorAll('[data-calm]'));
+  // The hero copy's calm rects give way while the narrow sky sheet is open (html.sky-open, ui/sky-controls.js).
+  const heroCalm = calmEls.map((el) => !!el.closest('.hero-copy'));
   const pineEls = Array.from(doc.querySelectorAll('[data-pine]'));
   const windowEl = doc.getElementById('rose-window');
   const methodEl = stationEls[4];
@@ -165,7 +186,11 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
       copyRights[i] = c ? c.getBoundingClientRect().right : 0;
     }
     anchors[0] = Math.min(anchors[0], 0);    // the hero anchor is the top of the document
-    for (let k = 0; k < calmEls.length; k++) storeRect(calmDoc, k * 4, calmEls[k].getBoundingClientRect(), sy);
+    const skyOpen = html.classList.contains('sky-open');
+    for (let k = 0; k < calmEls.length; k++) {
+      if (skyOpen && heroCalm[k]) { calmDoc[k * 4] = calmDoc[k * 4 + 1] = calmDoc[k * 4 + 2] = calmDoc[k * 4 + 3] = 0; continue; }
+      storeRect(calmDoc, k * 4, calmEls[k].getBoundingClientRect(), sy);
+    }
     for (let k = 0; k < pineEls.length; k++) {
       storeRect(pineDoc, k * 4, pineEls[k].getBoundingClientRect(), sy);
       // A full-bleed panel (06, the footer) never moves sideways, so its left and right edges need no lag margin:
@@ -247,6 +272,9 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
     if (!el) return;
     const immediate = opts.immediate ?? reduced();
     if (lenis) {
+      // Lenis measures an element target from its own animated scroll, which lags a native scroll (a focus scroll
+      // from Tab) until the next scroll event: sync it first unless it is mid-flight, or the jump lands short.
+      if (lenis.isScrolling !== 'smooth' && Math.abs(lenis.animatedScroll - lenis.actualScroll) > 1) lenis.reset();
       lenis.scrollTo(el, { immediate, force: true });
       return;
     }
@@ -271,12 +299,7 @@ export function createScroll({ store = null, canvas = null, onRemeasure = null }
     if (location.hash !== hash) history.pushState(null, '', hash);
     scrollTo(target);
     // Keyboard activation moves focus like a native anchor would (without a second scroll).
-    if (e.detail === 0) {
-      if (!target.hasAttribute('tabindex') && !target.matches('a[href], button, input, select, textarea, summary')) {
-        target.setAttribute('tabindex', '-1');
-      }
-      target.focus({ preventScroll: true });
-    }
+    if (e.detail === 0) focusTarget(target);
   }, { signal: ac.signal });
 
   // --- listeners that keep the cache fresh ------------------------------------------------------------------------

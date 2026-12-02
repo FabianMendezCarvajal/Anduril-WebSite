@@ -2,7 +2,8 @@
 //   1. the paper: ivory at the zenith to vellum over the lowest 12 deg by day, pine-deep to pine-surface by night,
 //      with dusk falling from the zenith down (nightAt) and local night inside the pine panels; below the horizon the
 //      ground colour, so any sliver between the ground disc's far edge and the horizon matches;
-//   2. the Milky Way (milkyway.js): sage stipple by day, an ivory-2 haze by night; off on the low tier;
+//   2. the Milky Way (milkyway.js): sage stipple by day, an ivory-2 haze by night (13 % peak); the low tier keeps the
+//      haze and skips the stipple (uMilkyStipple 0), and the stipple is skipped wherever the sky is fully night;
 //   3. the ink rings (rings.js): horizon rule and ticks, altitude ticks, equator, ecliptic calendar ring, the Sun's
 //      day arc, and the meridian ruler at 05; a second plate in sage when out of register (02), sector shear (02);
 //   4. calm rects, the intro reveal and the footer fade on all ink;
@@ -15,9 +16,9 @@
 //
 // Module contract (spec 7.3): createSky(ctx) → { object3d, parent: 'scene', update, setTheme, setQuality, onSky,
 // setSide, dispose }. Owns uProjInv, uCamWorld, uHorToEq, uEqToGal, uObl, uMonthLon, uSunDec, uSide, uMeridian, uMilky,
-// uMilkyOn, plus uEqDashN / uArcDotN (whole dash and dot counts) and uInkGain (sky ink at 50 % under
-// prefers-contrast: more, spec 6.7). Reads f.meridian; f.misreg, f.shear, calm, intro, footer and night arrive through
-// the shared uniforms (world/index.js). No per-frame allocation.
+// uMilkyOn, uMilkyStipple, plus uEqDashN / uArcDotN (whole dash and dot counts). Reads f.meridian; f.misreg, f.shear, calm, intro,
+// footer, night and uInkGain (sky ink at 50 % under prefers-contrast: more, spec 6.7) arrive through the shared
+// uniforms (world/index.js). No per-frame allocation.
 
 import { BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Matrix3, NoBlending } from './three.js';
 import { COMMON } from './glsl/common.js';
@@ -49,7 +50,6 @@ const FRAGMENT = /* glsl */ `
 ${COMMON}
 ${RINGS_GLSL}
 ${MILKY_GLSL}
-uniform float uInkGain;    // 1; 0.5 under prefers-contrast: more
 varying vec3 vRay;
 
 void main(){
@@ -77,14 +77,19 @@ void main(){
   float inkFade = (1.0 - calm) * (1.0 - uFooter) * uInkGain;
   float introInk = smoothstep(0.2, 0.5, uIntro);
 
-  // 2. Milky Way (skipped on the low tier).
+  // 2. Milky Way. The day stipple (the costly part: a 2 × 2 cell loop) runs only where some day remains and the tier
+  // allows it; the night haze is one texture fetch and runs on every tier.
   if (uMilkyOn > 0.5) {
     float dens = milkyDensity(A.e);
     float fade = inkFade * introInk * smoothstep(0.0, radians(3.0), alt);
-    float pxA = 0.5 * (length(A.dX) + length(A.dY));               // radians per device px
-    float dots = milkyStipple(A.e, dens, pxA);
-    col = mix(col, uSage, dots * 0.6 * (1.0 - n) * fade);
-    float haze = dens * sqrt(dens) * 0.08 * n * fade;               // 8 % at the galactic centre, faint elsewhere
+    if (uMilkyStipple > 0.5 && n < 0.999) {
+      float pxA = 0.5 * (length(A.dX) + length(A.dY));             // radians per device px
+      float dots = milkyStipple(A.e, dens, pxA);
+      col = mix(col, uSage, dots * 0.6 * (1.0 - n) * fade);
+    }
+    // Night haze: 13 % at the galactic centre, a legible band along the plane, faint elsewhere (review art-01: the
+    // spec's 8 % peak measured only 4-5 % in the hero frame, too faint to read as the Milky Way).
+    float haze = pow(dens, 1.2) * 0.13 * n * fade;
     col = mix(col, uIvory2, haze);
     grad = max(grad, step(1e-5, haze));
   }
@@ -137,8 +142,8 @@ export function createSky(ctx) {
     uEqDashN: { value: 0 },  // 0 = not yet set: the first update() sets both counts from the view
     uArcDotN: { value: 0 },
     uMilky: { value: milky },
-    uMilkyOn: { value: ctx.q && ctx.q.milkyWay === false ? 0 : 1 },
-    uInkGain: { value: 1 },
+    uMilkyOn: { value: 1 },
+    uMilkyStipple: { value: 1 },
   };
 
   const material = new ShaderMaterial({
@@ -158,6 +163,13 @@ export function createSky(ctx) {
   mesh.frustumCulled = false;
   mesh.renderOrder = -100;
   mesh.matrixAutoUpdate = false;
+
+  /** Apply a tier config (spec 5.2): haze on unless milkyWay is false; stipple only when milkyStipple is not false. */
+  function setQuality(q) {
+    own.uMilkyOn.value = q && q.milkyWay === false ? 0 : 1;
+    own.uMilkyStipple.value = own.uMilkyOn.value > 0 && !(q && q.milkyStipple === false) ? 1 : 0;
+  }
+  setQuality(ctx.q);
 
   // --- the observer -------------------------------------------------------------------------------------------
   let skyVersion = -1;
@@ -193,22 +205,19 @@ export function createSky(ctx) {
     object3d: mesh,
     parent: 'scene',
 
-    /** Per rendered frame: the meridian ruler, side, contrast gain and the dash counts. */
+    /** Per rendered frame: the meridian ruler, side and the dash counts. */
     update(t, dt, f) {
       if (ctx.sky.version !== skyVersion) onSky(ctx.sky);
       own.uMeridian.value = f.meridian || 0;
       own.uSide.value = ctx.s;
-      own.uInkGain.value = ctx.store && ctx.store.get().contrastMore ? 0.5 : 1;
       updateCounts(f.cam && f.cam.fov ? f.cam.fov : 40);
     },
 
     /** The backdrop reads uNight (shared uniform) directly. */
     setTheme() {},
 
-    /** Milky Way on the high and medium tiers, off on the low tier (spec 5.2). */
-    setQuality(q) {
-      own.uMilkyOn.value = q && q.milkyWay === false ? 0 : 1;
-    },
+    /** The tier's Milky Way: the night haze (milkyWay) and the day stipple (milkyStipple; off on the low tier). */
+    setQuality,
 
     /** The observer changed (time, place or the 30 s tick). */
     onSky,

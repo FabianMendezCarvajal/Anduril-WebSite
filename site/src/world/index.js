@@ -24,7 +24,7 @@
 //
 // Shared uniforms: every material whose shader includes COMMON (glsl/common.js) spreads all of ctx.u. This file writes
 // them on each rendered frame (uRes, uDpr, uNight, uNightSpread, uCalm, uPineRect (inset 24 CSS px), the feathers,
-// uCalmStrength, uIntro, uMisreg, uMisregPx, uShear, the gilt slot, uFooter); the palette is constant.
+// uCalmStrength, uInkGain, uIntro, uMisreg, uMisregPx, uShear, the gilt slot, uFooter); the palette is constant.
 
 import * as THREE from './three.js';
 import {
@@ -60,15 +60,19 @@ export const MODULES = Object.freeze([
 /** Accepted aliases for module ids. */
 const ALIASES = { 'sun-moon': 'sunmoon', sun: 'sunmoon', moon: 'sunmoon', figures: 'constellations' };
 
-// Lazy loaders for the module files that exist at build (or dev transform) time. A file that has not been written yet
-// is simply absent from this map, so the world (and the harness) mounts whatever exists.
+// The module files that exist at build (or dev transform) time, imported eagerly: they ship inside this (already lazy)
+// world chunk, so the boot is one request stage instead of three (world chunk → module chunks → labels). A file that
+// has not been written yet is simply absent from this map, so the world (and the harness) mounts whatever exists.
+// The modules have no top-level side effects; a module that threw at import time would fail this whole chunk (main.js
+// then shows the plain map) rather than be reported as missing.
 const LOADERS = import.meta.glob([
   './sky.js', './constellations.js', './stars.js', './sun-moon.js', './ground.js', './instrument.js', './markers.js',
   './labels.js',
-]);
+], { eager: true });
 
 /**
- * Resolve module ids to factories with dynamic imports. Missing files and failed imports are reported, not thrown.
+ * Resolve module ids to factories (from the eagerly imported module map). Missing files and missing exports are
+ * reported, not thrown. Async for the harness and createWorld, which await it.
  * @param {string[]} [ids] module ids (MODULES ids or aliases; 'all' or undefined = every module), in any order
  * @returns {Promise<{ factories: { id: string, create: Function }[], missing: { id: string, file: string, reason: string }[] }>}
  *   factories come back in draw order.
@@ -76,36 +80,24 @@ const LOADERS = import.meta.glob([
 export async function loadModuleFactories(ids) {
   const want = !ids || ids.includes('all') ? MODULES.map((m) => m.id) : ids.map((id) => ALIASES[id] || id);
   const factories = [], missing = [];
-  await Promise.all(want.map(async (id) => {
+  for (const id of want) {
     const def = MODULES.find((m) => m.id === id);
-    if (!def) { missing.push({ id, file: `${id}.js`, reason: 'unknown module id' }); return; }
-    const loader = LOADERS[`./${def.file}`];
-    if (!loader) { missing.push({ id, file: def.file, reason: 'not written yet' }); return; }
-    try {
-      const mod = await loader();
-      const create = mod[def.factory];
-      if (typeof create !== 'function') { missing.push({ id, file: def.file, reason: `no export ${def.factory}()` }); return; }
-      factories.push({ id, create });
-    } catch (e) {
-      missing.push({ id, file: def.file, reason: `import failed: ${e && e.message ? e.message : e}` });
-    }
-  }));
+    if (!def) { missing.push({ id, file: `${id}.js`, reason: 'unknown module id' }); continue; }
+    const mod = LOADERS[`./${def.file}`];
+    if (!mod) { missing.push({ id, file: def.file, reason: 'not written yet' }); continue; }
+    const create = mod[def.factory];
+    if (typeof create !== 'function') { missing.push({ id, file: def.file, reason: `no export ${def.factory}()` }); continue; }
+    factories.push({ id, create });
+  }
   const order = (id) => MODULES.findIndex((m) => m.id === id);
   factories.sort((a, b) => order(a.id) - order(b.id));
   return { factories, missing };
 }
 
 /** The labels module factory (world/labels.js), or null when the file does not exist yet. */
-async function loadLabels() {
-  const loader = LOADERS['./labels.js'];
-  if (!loader) return null;
-  try {
-    const mod = await loader();
-    return typeof mod.createLabels === 'function' ? mod.createLabels : null;
-  } catch (e) {
-    console.warn('[world] labels.js failed to load:', e);
-    return null;
-  }
+function loadLabels() {
+  const mod = LOADERS['./labels.js'];
+  return mod && typeof mod.createLabels === 'function' ? mod.createLabels : null;
 }
 
 function readLosses() {
@@ -184,8 +176,9 @@ function writeLosses(n) {
  * @property {() => void} invalidate
  * @property {() => {calls:number,triangles:number,points:number,renders:number,dpr:number,tier:string}} info
  * @property {(opts?: {releaseContext?: boolean}) => void} dispose
- *           Release modules, listeners and the renderer. releaseContext also forces the WebGL context loss (the canvas
- *           can then not be reused: replace it before creating a new world).
+ *           Release modules, listeners and the renderer, and shrink the canvas's drawing buffer to 1 × 1 (the canvas
+ *           and its context can be reused by the next createWorld). releaseContext instead forces the WebGL context
+ *           loss (the canvas can then not be reused: replace it before creating a new world).
  */
 export async function createWorld(opts) {
   const canvas = opts.canvas;
@@ -219,7 +212,7 @@ export async function createWorld(opts) {
 
   const scene = new Scene();
   scene.matrixWorldAutoUpdate = true;
-  const camera = new PerspectiveCamera(42, 16 / 10, LAYOUT.NEAR, LAYOUT.FAR);
+  const camera = new PerspectiveCamera(50, 16 / 10, LAYOUT.NEAR, LAYOUT.FAR);
   camera.rotation.order = 'YXZ';
   const eqGroup = new Group();
   eqGroup.name = 'eqGroup';
@@ -329,7 +322,9 @@ export async function createWorld(opts) {
     for (let i = 0; i < PINE_SLOTS; i++) writeRect(u.uPineRect.value[i], pine[i], SCREEN.PINE_INSET, bh, dpr);
     u.uCalmFeather.value = SCREEN.CALM_FEATHER * dpr;
     u.uPineFeather.value = SCREEN.PINE_FEATHER * dpr;
-    u.uCalmStrength.value = store && store.get().contrastMore ? SCREEN.CALM_STRENGTH_MORE : SCREEN.CALM_STRENGTH;
+    const more = !!(store && store.get().contrastMore);
+    u.uCalmStrength.value = more ? SCREEN.CALM_STRENGTH_MORE : SCREEN.CALM_STRENGTH;
+    u.uInkGain.value = more ? 0.5 : 1;   // sky ink at 50 % globally under prefers-contrast: more (spec 6.7)
     u.uIntro.value = f.intro;
     u.uMisreg.value = f.misreg;
     u.uMisregPx.value.set(SCREEN.MISREG_PX[0] * f.misreg * dpr, SCREEN.MISREG_PX[1] * f.misreg * dpr);
@@ -442,7 +437,7 @@ export async function createWorld(opts) {
   factories = await resolveFactories();
   resize();
   mountAll();
-  const createLabels = ctx.labelsEl ? await loadLabels() : null;
+  const createLabels = ctx.labelsEl ? loadLabels() : null;
   if (createLabels) {
     try { labels = createLabels(ctx, ctx.labelsEl); } catch (e) { console.error('[world] labels failed to initialise:', e); labels = null; }
   }
@@ -458,7 +453,7 @@ export async function createWorld(opts) {
   }
 
   // A neutral camera for compilation: station 01, wide.
-  applyCamera({ az: 90, pitch: 12, dist: 0, height: LAYOUT.EYE_HEIGHT, fov: 42, sx: 0.7, sy: 0.5 });
+  applyCamera({ az: 90, pitch: 14.5, dist: 0, height: LAYOUT.EYE_HEIGHT, fov: 50, sx: 0.68, sy: 0.5 });
   if (opts.compile !== false) await compileScene();
 
   // --- context loss (spec 2.3) ---------------------------------------------------------------------------------
@@ -624,7 +619,11 @@ export async function createWorld(opts) {
     if (labels) { try { labels.dispose(); } catch (e) { /* ignore */ } labels = null; }
     renderer.renderLists.dispose();
     renderer.dispose();
+    // The context outlives the renderer (it belongs to the canvas, which main.js reuses for the next world). Shrink
+    // its drawing buffer so a visitor who turned the 3D off does not keep a full-size (MSAA) framebuffer allocated; the
+    // next createWorld's first resize() restores the size (its `sized` starts false).
     if (o.releaseContext) renderer.forceContextLoss();
+    else { canvas.width = 1; canvas.height = 1; }
   }
 
   return {

@@ -10,7 +10,10 @@
 // "See the route" (a[href="#route-<id>"] inside a row) selects that route's tab in 04 by setting store.route
 // (ui/method.js follows store.route and updates the tablist and the hash), pushes the #route-<id> history entry the
 // real href would have made (so Back works), asks for a re-measure, and scrolls to #method through the provided
-// scrollTo (Lenis), or natively (instant under reduced motion) when none is given.
+// scrollTo (Lenis), or natively (instant under reduced motion) when none is given. Focus moves to the selected tab
+// (core/scroll.js focusTarget, no focus scroll), so the next Tab continues in 04 instead of jumping back to 03
+// (review int-01). On keyboard activation the scroll lands on the tablist #route-tabs instead of the section top, so
+// the focused tab is on screen; a pointer click lands on the section top, heading first.
 // Every <details> toggle also calls onLayoutChange (spec 3.1: the anchor cache is re-measured on 03 toggles).
 //
 // Signature (wired by main.js):
@@ -21,6 +24,7 @@
 // Options: { store, scrollTo?: (target: Element, opts: { immediate: boolean }) => void, onLayoutChange?: () => void }.
 
 import { SERVICES } from '../world/layout.js';
+import { focusTarget } from '../core/scroll.js';
 
 const reducedMq = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -99,9 +103,11 @@ export function initRoutes({ store, scrollTo, onLayoutChange, root = document } 
         if (route < 0 || !target) return;
         e.preventDefault();
         if (location.hash !== href) history.pushState(null, '', href);
-        if (store) store.set({ route });
+        if (store) store.set({ route });   // ui/method.js selects the tab at once (roving tabindex 0)
         if (typeof onLayoutChange === 'function') onLayoutChange();
-        scrollToTarget(target);
+        const tablist = document.getElementById('route-tabs');
+        scrollToTarget(e.detail === 0 && tablist ? tablist : target);
+        focusTarget(document.getElementById(`tab-${SERVICES[route]}`));
       }, on);
     }
   });

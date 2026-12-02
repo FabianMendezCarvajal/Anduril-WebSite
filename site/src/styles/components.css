@@ -471,6 +471,10 @@
 }
 .sky-coord input:focus-visible { border-color: var(--ink); }
 .sky-where { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Place and stars: on wide and medium always open (ui/sky-controls.js keeps it open) and its summary is hidden, so the
+   card reads as one sheet; the compact narrow sheet folds it behind the summary (review int-02). */
+.sky-more-summary { display: none; }
+.sky-more-body { display: grid; gap: 18px; }
 .sky-stars-block { display: grid; gap: 8px; }
 .sky-stars { list-style: none; display: grid; gap: 4px; }
 .sky-stars:empty { display: none; }
@@ -491,6 +495,26 @@
 }
 .sky-stars button:hover { border-color: var(--ink-2); }
 .sky-stars-block:has(.sky-stars:empty) { display: none; }
+/* The tag of a star that is out of view (or behind this card), shown by ui/star-tags.js right under its button: an
+   overlay like the tag itself, so it never shifts the list under the pointer (review int-03). */
+.sky-stars-block,
+.sky-stars li { position: relative; }
+.sky-star-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 1;
+  margin-top: 2px;
+  padding: 3px 8px 3px 7px;
+  font-size: 10.5px;
+  color: var(--ink);
+  background: var(--paper);
+  border-left: 1px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--rule);
+  pointer-events: none;
+}
+.sky-star-note[hidden] { display: none; }
 
 /* Range inputs: a hairline track ruled with ticks, a ring for the thumb. */
 .range {
@@ -1436,6 +1460,7 @@
 }
 .form-foot .btn-solid { background: #F4EFE4; color: #143D31; border-color: #F4EFE4; }
 .form-foot .btn-solid:hover { background: #E9E2D0; }
+.form-foot .btn[aria-disabled="true"] { cursor: default; }
 .form-hint { font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 34ch; }
 .form-status {
   font-family: var(--f-mono);
@@ -1592,6 +1617,15 @@
 /* Near the right edge a label hangs to the left of its anchor (world/labels.js adds .is-flip): the rule follows it. */
 .world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
 .world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
+/* The cardinal letter over the horizon mark (E in the hero, W at 09): a bare ruler letter, no slip and no rule. */
+.world-label.is-cardinal {
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--label);
+}
 
 /* ==========================================================================
    Medium and narrow adjustments for components
@@ -1624,32 +1658,94 @@
   .btn { white-space: normal; text-align: left; }
   .hero-actions .btn { flex: 1 1 auto; }
 
-  /* The sky controls collapse to a chip; the panel opens as a bottom sheet. */
+  /* The sky controls collapse to a chip; the panel opens as a compact bottom sheet (review int-02): the caption, the
+     slider and ±1 h / Now, at most 38svh with its summary, so the sky stays visible above it (the director lowers the
+     horizon to just above the sheet, ui/sky-controls.js fades the hero copy). Place and stars fold into a nested
+     section that grows the sheet to min(64vh, 520px). In the 2D fallback the open panel stays in the page flow
+     (fallback.css keeps .sky-panel static), so it covers nothing. */
   .sky-summary-wide { display: none; }
   .sky-summary-narrow { display: inline; }
-  .sky-panel[open] .sky-summary {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: min(64vh, 520px);
-    z-index: 11;
-    justify-content: flex-start;
-    border-width: 1px 0;
-    background: var(--paper-2);
-  }
-  .sky-panel[open] .sky-summary-caret { margin-left: auto; }
-  .sky-panel-body {
+  .sky-panel[open] {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 10;
+    background: var(--paper-2);
+    border-top: 1px solid var(--rule);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sky-panel[open] .sky-summary {
+    display: flex;
+    justify-content: flex-start;
+    border-width: 0 0 1px;
+    background: var(--paper-2);
+  }
+  .sky-panel[open] .sky-summary-caret { margin-left: auto; }
+  .sky-panel-body {
+    position: static;
     width: auto;
-    height: min(64vh, 520px);
-    max-height: none;
-    padding: 20px var(--margin) calc(24px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(50svh - 47px);
+    gap: 12px;
+    padding: 12px var(--margin) 14px;
     border-width: 0;
   }
+  .sky-panel:has(.sky-more[open]) .sky-panel-body { max-height: calc(min(64vh, 520px) - 47px); }
+  .sky-caption { padding-bottom: 10px; font-size: 13px; line-height: 1.45; }
+  /* Time on one row, in the source (and tab) order: the slider, earlier, Now, later. The summary bar above already
+     reads "Turn the sky", so the slider's label is visually hidden (still its accessible name) and the offset readout
+     sits in the bar, right of it (absolute against the fixed sheet). */
+  .sky-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .sky-time-head,
+  .sky-steps { display: contents; }
+  .sky-time-head .mono-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sky-offset { grid-column: 1 / -1; grid-row: 2; }
+  /* The 2D fallback keeps the panel in the page flow (fallback.css): the readout stays under the row there. */
+  :root:not(.no-webgl):not(.plain-map) .sky-panel[open] .sky-offset {
+    position: absolute;
+    top: 0;
+    right: calc(var(--margin) + 36px);
+    line-height: 46px;
+    pointer-events: none;
+  }
+  .sky-time .chip { padding-inline: 11px; }
+  .sky-time .range { grid-column: 1; grid-row: 1; margin-right: 4px; }
+  #sky-back { grid-column: 2; grid-row: 1; }
+  #sky-now { grid-column: 3; grid-row: 1; }
+  #sky-fwd { grid-column: 4; grid-row: 1; }
+  .sky-more-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    list-style: none;
+    cursor: pointer;
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    border-top: 1px solid var(--rule);
+    user-select: none;
+  }
+  .sky-more-summary::-webkit-details-marker { display: none; }
+  .sky-more-caret {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    margin-right: 4px;
+    border-left: 1px solid var(--ink);
+    border-top: 1px solid var(--ink);
+    transform: translateY(-2px) rotate(225deg);
+    transition: transform .3s var(--ease);
+  }
+  .sky-more[open] .sky-more-caret { transform: translateY(2px) rotate(45deg); }
+  .sky-more-body { gap: 14px; padding: 4px 0 2px; }
 
   .legend-item { font-size: 14px; padding: 16px 20px; }
   .range { height: 44px; }

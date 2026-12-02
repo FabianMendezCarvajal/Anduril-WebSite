@@ -1,8 +1,10 @@
 // The star field (spec 1.2 "Stars", 2.7): the 5,080 catalogue stars as one Points draw call in the equatorial group.
 //
-// Day: pine ink discs, 1.4 to 6.5 CSS px across by magnitude, alpha 45 to 100 %; stars brighter than magnitude 1.5 get
-// the star-atlas hairline ring 2 px outside the disc. Night: ivory cores, 1.6 to 8 CSS px, with a soft gaussian halo
-// for stars brighter than magnitude 2.5; blue stars (B-V < 0) lean to ivory-2. No twinkle.
+// Day: pine ink discs, 1.7 to 7.5 CSS px across by magnitude, alpha 60 to 100 %; stars brighter than magnitude 1.5 get
+// the star-atlas hairline ring 2 px outside the disc. Night: ivory cores, 1.9 to 9 CSS px, with a soft gaussian halo
+// for stars brighter than magnitude 3.5; blue stars (B-V < 0) lean to ivory-2. No twinkle. The size curve is
+// pow(t, 1.25) of the magnitude rank, so the middle magnitudes (3-4) read clearly above the Milky Way stipple and the
+// atlas hierarchy holds (review art-01; the first draft's 1.4-6.5 / 1.6-8 px, pow 1.6, made them dust).
 //
 // Dusk falls from the zenith down (nightSweep), and the stars light brightest first: a star of magnitude m lights when
 // the local night amount passes th = 0.75 · (m + 1.5) / (magLimit + 1.5), while unlit ink fades out between 0.2 and
@@ -30,7 +32,7 @@ export const STARS_RENDER_ORDER = -90;
 
 /**
  * Number of catalogue stars with magnitude <= limit. The catalogue is sorted brightest first, so this is the draw
- * range prefix (6.0 → 5,080; 5.5 → 3,018; 4.8 → 1,182).
+ * range prefix (6.0 → 5,080; 5.5 → 3,018; 5.2 → 2,195).
  * @param {Float32Array} mag catalogue magnitudes
  * @param {number} limit
  */
@@ -105,22 +107,22 @@ void main(){
 
   // Size by magnitude (CSS px diameters).
   float t = clamp((uMagLimit - aMag) / (uMagLimit + 1.5), 0.0, 1.0);
-  float tp = pow(t, 1.6);
-  float dayD = mix(1.4, 6.5, tp);
-  float nightD = mix(1.6, 8.0, tp);
+  float tp = pow(t, 1.25);
+  float dayD = mix(1.7, 7.5, tp);
+  float nightD = mix(1.9, 9.0, tp);
 
   // Brightest first: lit in order of magnitude as the local night deepens; the intro prints them the same way.
   float th = 0.75 * (aMag + 1.5) / (uMagLimit + 1.5);
   float lit = smoothstep(th, th + 0.12, n);
   float intro = smoothstep(th, th + 0.12, smoothstep(0.3, 0.85, uIntro));
   float altFade = smoothstep(radians(-0.5), radians(2.0), alt) * (1.0 - uFooter);
-  float fade = altFade * dotCalm(calm) * intro;
+  float fade = altFade * dotCalm(calm) * intro * uInkGain;   // uInkGain: 50 % under prefers-contrast: more
 
-  float inkA = mix(0.45, 1.0, t) * (1.0 - smoothstep(0.2, 0.6, n)) * fade;
+  float inkA = mix(0.6, 1.0, t) * (1.0 - smoothstep(0.2, 0.6, n)) * fade;
   float litA = mix(0.55, 1.0, t) * lit * fade;
 
-  // Night halo for stars brighter than magnitude 2.5, stronger and wider for brighter stars.
-  float hb = clamp((2.5 - aMag) / 4.0, 0.0, 1.0);
+  // Night halo for stars brighter than magnitude 3.5, stronger and wider for brighter stars.
+  float hb = clamp((3.5 - aMag) / 5.0, 0.0, 1.0);
   float sigma = mix(1.5, 4.5, hb);                              // CSS px
   float ringOn = aMag < 1.5 ? 1.0 : 0.0;                         // the atlas ring (day)
 

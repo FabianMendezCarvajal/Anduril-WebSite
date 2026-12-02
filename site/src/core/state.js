@@ -27,6 +27,9 @@ import { SURVEY_EXAMPLE } from '../world/layout.js';
  * @property {{ dragging: boolean, angle: number, velocity: number }} rose        08; radians, 0 = west point due west
  * @property {{ valid: boolean[], done: boolean, symbol: number }} contact        09; valid[5] per field; symbol 0..6
  * @property {number} starFocus        -1 or the catalogue index of the hovered / focused named star
+ * @property {boolean} skyPanelOpen    the hero's sky panel is open (ui/sky-controls.js)
+ * @property {number} skyPanelSx       wide: the look-point fraction beside the open card, else 0 (core/director.js)
+ * @property {number} skyPanelTop      narrow: the open bottom sheet's top edge in viewport CSS px, else 0
  * @property {boolean} plainMap        the 3D sky is turned off
  */
 
@@ -47,6 +50,9 @@ export function defaultState() {
     rose: { dragging: false, angle: 0, velocity: 0 },
     contact: { valid: [false, false, false, false, false], done: false, symbol: 0 },
     starFocus: -1,
+    skyPanelOpen: false,
+    skyPanelSx: 0,
+    skyPanelTop: 0,
     plainMap: false,
   };
 }

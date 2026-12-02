@@ -34,6 +34,9 @@ export const PINE_SLOTS = 2;
  * @property {Uniform<number>} uGiltRoute
  * @property {Uniform<number>} uGiltMethod
  * @property {Uniform<number>} uFooter        0..1 footer resolve
+ * @property {Uniform<number>} uInkGain       decorative sky and ground ink gain: 1; 0.5 under prefers-contrast: more
+ *                                            (spec 6.7). Feedback ink (active bearing and routes, waypoints, markers,
+ *                                            survey hills) and the rose stay at full strength.
  * @property {Uniform} uIvory  palette, linear THREE.Color (vec3): uIvory, uVellum, uRule, uPine, uMoss, uSage, uGilt,
  *                             uGiltDeep, uPineDeep, uPineSurface, uPineRule, uIvory2
  */
@@ -63,6 +66,7 @@ export function createUniforms(palette = createPalette()) {
     uGiltRoute: new Uniform(0),
     uGiltMethod: new Uniform(0),
     uFooter: new Uniform(0),
+    uInkGain: new Uniform(1),
   };
   for (const k of KEYS) u[UNIFORM_NAMES[k]] = new Uniform(palette[k].clone());
   return u;

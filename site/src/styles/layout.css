@@ -44,6 +44,11 @@
     repeating-linear-gradient(90deg, var(--ink-hair) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat;
   background-position: 50% 0, 50% 0;
 }
+/* When the first-load intro will play (decided before first paint by the head script), the poster holds no rule: the
+   intro draws the horizon outward from E, so a rule painted first would vanish and redraw. main.js removes the class
+   whenever the intro will not play or the 3D does not come. */
+:root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::before,
+:root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::after { opacity: 0; }
 
 #world {
   position: fixed;
@@ -483,6 +488,12 @@ main {
     padding-bottom: 24px;
   }
   .sky-drag { left: 0; top: 45%; bottom: 96px; }
+  /* While the sky sheet is open (html.sky-open, ui/sky-controls.js) the hero copy steps back to a ghost, gives up its
+     calm rect (core/scroll.js) and its pointer events, and the whole hero above the sheet turns the sky (review int-02).
+     The 2D fallback keeps its copy: the planisphere sits below it, in the page flow. */
+  .hero-copy { transition: opacity .3s var(--ease); }
+  :root.sky-open:not(.no-webgl):not(.plain-map):not(.world-lost) .hero-copy { opacity: .15; pointer-events: none; }
+  :root.sky-open .sky-drag { top: 0; bottom: 0; }
   .sky-note {
     position: absolute;
     left: 0;

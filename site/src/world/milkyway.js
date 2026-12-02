@@ -14,7 +14,7 @@
 // Night: an ivory-2 haze, 8 % at the brightest (spec), no dots.
 //
 // GLSL contract (MILKY_GLSL; include after COMMON, which provides W_PI, W_TAU, hash13 and uDpr):
-//   uniform sampler2D uMilky;  uniform float uMilkyOn;  uniform mat3 uEqToGal;
+//   uniform sampler2D uMilky;  uniform float uMilkyOn;  uniform float uMilkyStipple;  uniform mat3 uEqToGal;
 //   float milkyDensity(vec3 e)                      0..1 printed density at an equatorial unit direction
 //   float milkyStipple(vec3 e, float dens, float pxA)  0..1 day dot coverage; pxA = radians per device px here
 // Neither function uses screen derivatives (pxA is passed in), so both are safe in non-uniform control flow.
@@ -48,7 +48,8 @@ export const MILKY_GRID = Object.freeze({ columns: 180, rows: 60, latitudeDeg: 3
 
 export const MILKY_GLSL = /* glsl */ `
 uniform sampler2D uMilky;   // catalogue brightness grid (R8), galactic longitude × latitude
-uniform float uMilkyOn;     // 0 on the low tier: the backdrop skips the Milky Way entirely
+uniform float uMilkyOn;     // 0: the backdrop skips the Milky Way entirely (no tier does by default)
+uniform float uMilkyStipple; // 0 on the low tier: the night haze only, no day stipple (review art-02)
 uniform mat3 uEqToGal;      // J2000 equatorial → galactic (astro.js EQUATORIAL_TO_GALACTIC)
 
 #define MW_COLS 180.0

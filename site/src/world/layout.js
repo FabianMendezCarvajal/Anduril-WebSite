@@ -84,9 +84,15 @@ export const sheetBearing = (k, s) => 90 + s * 22.5 * (k - 1);   // k = 1..9
  * @property {boolean} footer  the footer plan view (height and lens shift solved from #rose-window)
  */
 
-/** @type {ReadonlyArray<Readonly<Station>>} The station table of spec 3.2 (wide layout, north values), indexed by scroll index. */
+/**
+ * @type {ReadonlyArray<Readonly<Station>>} The station table of spec 3.2 (wide layout, north values), indexed by scroll index.
+ * Station 01 (pitch 14.5, fov 50, sx 0.68) frames more sky than the first draft (12 / 42 / 0.70): the frame top rises to
+ * altitude 39.5° while the horizon stays at y = 0.777, so the poster's rule and the hero note keep their places.
+ * Station 08 is a rose macro (pitch -50, dist 6.4, height 7.6, fov 34; still aimed at the rose, atan(7.6 / 6.4) = 49.9°):
+ * the rose fills the right half and the bezel crops at the frame edges, so the frame is distinct from 04's high stand.
+ */
 export const STATIONS = Object.freeze([
-  { key: '01',  index: 0,  sheet: '01', anchor: '#top',         azN: 90,     pitch: 12,  dist: 0,  height: 1.7,  fov: 42, sx: 0.70, sy: 0.50, ground: false, footer: false },
+  { key: '01',  index: 0,  sheet: '01', anchor: '#top',         azN: 90,     pitch: 14.5, dist: 0, height: 1.7, fov: 50, sx: 0.68, sy: 0.50, ground: false, footer: false },
   { key: '01b', index: 1,  sheet: '01', anchor: '#manifesto',   azN: 101.25, pitch: -2,  dist: 0,  height: 1.7,  fov: 40, sx: 0.66, sy: 0.42, ground: false, footer: false },
   { key: '02',  index: 2,  sheet: '02', anchor: '#terrain',     azN: 112.5,  pitch: 4,   dist: 0,  height: 1.7,  fov: 40, sx: 0.68, sy: 0.50, ground: false, footer: false },
   { key: '03',  index: 3,  sheet: '03', anchor: '#services',    azN: 135,    pitch: -6,  dist: 0,  height: 1.7,  fov: 40, sx: 0.72, sy: 0.42, ground: false, footer: false },
@@ -94,7 +100,7 @@ export const STATIONS = Object.freeze([
   { key: '05',  index: 5,  sheet: '05', anchor: '#field-notes', azN: 180,    pitch: 12,  dist: 0,  height: 1.7,  fov: 40, sx: 0.86, sy: 0.50, ground: false, footer: false },
   { key: '06',  index: 6,  sheet: '06', anchor: '#clients',     azN: 202.5,  pitch: 8,   dist: 0,  height: 1.7,  fov: 40, sx: 0.50, sy: 0.50, ground: false, footer: false },
   { key: '07',  index: 7,  sheet: '07', anchor: '#survey',      azN: 225,    pitch: -44, dist: 4,  height: 16,   fov: 38, sx: 0.72, sy: 0.50, ground: true,  footer: false },
-  { key: '08',  index: 8,  sheet: '08', anchor: '#about',       azN: 247.5,  pitch: -42, dist: 13, height: 11.7, fov: 36, sx: 0.74, sy: 0.50, ground: true,  footer: false },
+  { key: '08',  index: 8,  sheet: '08', anchor: '#about',       azN: 247.5,  pitch: -50, dist: 6.4, height: 7.6, fov: 34, sx: 0.74, sy: 0.50, ground: true,  footer: false },
   { key: '09',  index: 9,  sheet: '09', anchor: '#contact',     azN: 270,    pitch: -10, dist: 7,  height: 2.6,  fov: 40, sx: 0.78, sy: 0.52, ground: true,  footer: false },
   { key: 'F',   index: 10, sheet: '09', anchor: '#colophon',    azN: 360,    pitch: -90, dist: 0,  height: 84,   fov: 30, sx: 0.50, sy: 0.50, ground: false, footer: true },
 ].map(Object.freeze));

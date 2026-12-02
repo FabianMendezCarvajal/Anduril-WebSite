@@ -14,8 +14,18 @@
 //   horizon), the same text appears in the panel instead, in #sky-star-note (created by ui/sky-controls.js), moved
 //   right under that star's button. Without a 3D world nothing is projected: no tag, and the button's own detail line
 //   already carries the data.
+// - Occluders (review int-03): #world-labels (z 2) lies under the page, the open sky panel and the header, so a tag
+//   placed there would be invisible. The header, the hero copy (its text would print over the tag; not while the
+//   narrow sky sheet has faded it, html.sky-open) and, while open, the sky panel (the desktop card in document
+//   coordinates, the narrow bottom sheet in viewport coordinates) are measured on the panel's toggle (its nested
+//   section included), on resize and when the focused star changes, never per frame. A star whose point lies under an
+//   occluder counts as out of view. Otherwise the tag tries right-above, left-above, right-below and left-below the
+//   star and takes the first spot that stays inside the viewport (8 px from the sides, 4 px below the header and
+//   above the bottom) and clears every occluder; when none does, it counts as out of view too, so a star focused from
+//   the panel shows its text in the panel.
 // - Work happens only when something changed: a pointer move, a camera change (f.cam), an observer change (time or
-//   place) or a focus change. The frame path allocates nothing except the tag string when its rounded values change.
+//   place), a focus change, or a scroll while the desktop card is open. The frame path allocates nothing except the
+//   tag string when its rounded values change.
 //
 // Signature (wired by main.js):
 //   import { initStarTags } from './ui/star-tags.js';
@@ -112,6 +122,47 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
 
   const isContent = (t) => !(t instanceof Element) || t.closest(CONTENT) !== null;
 
+  // Occluders: up to four rects (x0, y0, x1, y1), each in viewport px (fixed) or document px (scrolls with the page).
+  const OCC_MAX = 4;
+  const header = document.querySelector('.site-header');
+  const heroCopy = document.querySelector('.hero-copy');
+  const panelEl = /** @type {HTMLDetailsElement|null} */ (document.getElementById('sky-panel'));
+  const panelBody = panelEl ? panelEl.querySelector('.sky-panel-body') : null;
+  const occ = new Float64Array(OCC_MAX * 4);
+  const occFixed = new Uint8Array(OCC_MAX);
+  let occCount = 0, occDirty = true, occScrolls = false, headerBottom = 0;
+
+  function addOcc(r, fixed, sy) {
+    if (occCount >= OCC_MAX || r.width <= 0 || r.height <= 0) return;
+    const o = occCount * 4, dy = fixed ? 0 : sy;
+    occ[o] = r.left; occ[o + 1] = r.top + dy; occ[o + 2] = r.right; occ[o + 3] = r.bottom + dy;
+    occFixed[occCount] = fixed ? 1 : 0;
+    if (!fixed) occScrolls = true;
+    occCount++;
+  }
+  /** Measure the occluders (layout reads; only after a toggle, a resize or a focus change). */
+  function measureOccluders() {
+    occDirty = false;
+    occCount = 0; occScrolls = false; headerBottom = 0;
+    const sy = window.scrollY;
+    if (header) { const r = header.getBoundingClientRect(); headerBottom = Math.max(0, r.bottom); addOcc(r, true, sy); }
+    if (heroCopy && !document.documentElement.classList.contains('sky-open')) addOcc(heroCopy.getBoundingClientRect(), false, sy);
+    if (panelEl && panelEl.open) {
+      const fixed = getComputedStyle(panelEl).position === 'fixed';   // the narrow bottom sheet
+      addOcc(panelEl.getBoundingClientRect(), fixed, sy);
+      if (panelBody && !fixed) addOcc(panelBody.getBoundingClientRect(), false, sy);   // the card overflows the chip
+    }
+  }
+  /** Does the viewport rect (x0, y0)-(x1, y1) touch an occluder? (A point when x0 = x1, y0 = y1.) */
+  function hitsOcc(x0, y0, x1, y1) {
+    const sy = occScrolls ? window.scrollY : 0;
+    for (let k = 0; k < occCount; k++) {
+      const o = k * 4, dy = occFixed[k] ? 0 : sy;
+      if (x1 >= occ[o] && x0 <= occ[o + 2] && y1 >= occ[o + 1] - dy && y0 <= occ[o + 3] - dy) return true;
+    }
+    return false;
+  }
+
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     px = e.clientX; py = e.clientY; inside = true;
@@ -120,10 +171,13 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
   }, passive);
   document.documentElement.addEventListener('pointerleave', () => { inside = false; pending = true; }, passive);
   window.addEventListener('blur', () => { inside = false; pending = true; }, passive);
-  window.addEventListener('resize', () => { vw = window.innerWidth; vh = window.innerHeight; focusDirty = true; }, passive);
+  window.addEventListener('resize', () => { vw = window.innerWidth; vh = window.innerHeight; focusDirty = true; occDirty = true; }, passive);
+  // The panel and its nested "Place and stars" section (toggle does not bubble: listen in the capture phase).
+  if (panelEl) panelEl.addEventListener('toggle', () => { occDirty = true; focusDirty = true; }, { capture: true, signal: ac.signal });
   // Scrolling moves content under a still pointer: re-test the hit target (in the event, never in the frame loop).
   let lastHit = 0;
   window.addEventListener('scroll', () => {
+    if (occScrolls && focusIdx >= 0) focusDirty = true;   // the hero copy and the desktop card move over the fixed sky
     if (!inside) return;
     const now = performance.now();
     if (now - lastHit < 80) return;
@@ -139,6 +193,7 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
     focusIdx = next;
     fromPanel = next >= 0 && next !== pointerIdx;
     focusDirty = true;
+    occDirty = true;      // the panel's list may have changed its height
   }) : null;
 
   function setFocusFromPointer(next) {
@@ -207,18 +262,28 @@ export function initStarTags({ store, observer, projectNamedStars = null, layer 
       text = formatStarTag(s.name, s.mag, s.alt, s.az);
       tag.textContent = text;
     }
-    if (!s.visible) {
+    if (occDirty) measureOccluders();
+    if (!s.visible || hitsOcc(s.x, s.y, s.x, s.y)) {
+      hideTag();
+      showNote(fromPanel);
+      return;
+    }
+    // Right-above, left-above, right-below, left-below: the first spot inside the free viewport that clears every
+    // occluder (the tag's width is estimated from its DM Mono text).
+    const w = text.length * 7.8 + 16, h = 21;
+    const minY = headerBottom + 4;
+    let x = 0, y = 0, fits = false;
+    for (let c = 0; c < 4 && !fits; c++) {
+      x = c & 1 ? s.x - 12 - w : s.x + 12;
+      y = c & 2 ? s.y + 12 : s.y - 12 - h;
+      fits = x >= 8 && x + w <= vw - 8 && y >= minY && y + h <= vh - 4 && !hitsOcc(x, y, x + w, y + h);
+    }
+    if (!fits) {
       hideTag();
       showNote(fromPanel);
       return;
     }
     showNote(false);
-    // Above and to the right of the star; flip to the left near the right edge and below near the top.
-    const w = text.length * 7.8 + 16, h = 21;
-    let x = s.x + 12, y = s.y - 12 - h;
-    if (x + w > vw - 8) x = s.x - 12 - w;
-    if (y < 8) y = s.y + 12;
-    if (y + h > vh - 4) y = vh - 4 - h;
     if (!shown) { tag.hidden = false; shown = true; }
     // Negated test so the first placement (tx, ty = NaN) always writes.
     if (!(Math.abs(x - tx) <= 0.25 && Math.abs(y - ty) <= 0.25)) {

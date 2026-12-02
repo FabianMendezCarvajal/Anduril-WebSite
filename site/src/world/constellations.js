@@ -1,7 +1,8 @@
 // The constellation figures (spec 1.2, 2.8): the catalogue's 545 segments as faint atlas lines with a 0.6-degree gap
 // at each star, drawn by world/ink-lines.js in one draw call inside the equatorial group.
 //
-// Day: sage at 38 %; night: ivory-2 at 20 %; 1 CSS px (1.25 on the Low tier). During the intro the figures ink
+// Day: sage at 46 %; night: ivory-2 at 30 %; 1 CSS px (1.25 on the Low tier). (Spec 1.2 drafted 38 % / 20 %; review
+// art-01 raised them so the figures read in the hero. Inside a calm rect they stay at 9 % / 6 %.) During the intro the figures ink
 // themselves segment by segment, in catalogue order (constellation by constellation, then by segment within it).
 // While the chart is out of register (02) a second plate is drawn in sage, offset by uMisregPx.
 //
@@ -39,8 +40,8 @@ export function createConstellations(ctx) {
     widthCss: ctx.q.lineWidth || 1,
     gapDeg: ctx.layout.STAR_GAP_DEG,
     parent: 'eq',
-    day: { color: 'sage', alpha: 0.38 },
-    night: { color: 'ivory2', alpha: 0.2 },
+    day: { color: 'sage', alpha: 0.46 },
+    night: { color: 'ivory2', alpha: 0.30 },
     plate: { color: 'sage', alpha: 0.7 },
     reveal: [0.5, 0.95],
     renderOrder: CONSTELLATIONS_RENDER_ORDER,

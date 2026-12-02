@@ -16,6 +16,10 @@
 //   each tick: const f = director.frame(t, dt, scroll.sample());
 // FrameState extras beyond spec 7.6: `turning` (true while the reduced-motion sheet turn hides the canvas, so main.js
 // can toggle #world.is-turning) and `introRunning`.
+// The open hero sky panel (store.skyPanelOpen, ui/sky-controls.js; review int-02): while the hero holds, the look
+// direction moves to the free band beside the open card on wide (store.skyPanelSx), and on a narrow bottom sheet the
+// horizon is lowered to just above the sheet's top (store.skyPanelTop). Both blend out with the 01 → 01b turn (by
+// 1 - w) before the rig's damping, which eases them in and out.
 // No three.js import and no allocation per frame (label texts are cached strings, rebuilt only when their value
 // changes).
 
@@ -36,12 +40,17 @@ const LEG_RATE = 1 / 0.4;         // 09 contact legs per second (400 ms per leg)
 const DONE_S = 0.6;               // 09 last leg to the Sheet 10 waypoint
 const SIGN_AT = 0.85;             // 04 a leg is signed once the reading line passes 85 % of its card
 const LOOP_VH = 0.25;             // 04 the loop draws over this much reading travel after Keep is signed
+const SHEET_HORIZON_GAP = 12;     // 01 narrow: CSS px between the horizon and the top of the open sky sheet
+const SHEET_SY_MIN = 0.12;        // 01 narrow: the lowest look-point fraction the sheet may ask for
 
 /** Projected label texts (DM Mono, uppercase; components.css .world-label). */
 const SERVICE_LABEL = ['TRANSFORMATION', 'CRM', 'DATA & ANALYTICS', 'CUSTOM', 'INTEGRATIONS', 'MANAGED SERVICES'];
 const WAYPOINT_LABEL = ['01 SURVEY', '02 CHART', '03 FORGE', '04 LAUNCH', '05 KEEP'];
 const HILL_LABEL = ['DATA QUALITY', 'INTEGRATION HEALTH', 'SECURITY & ACCESS', 'ADOPTION', 'REPORTING TRUST'];
 const SHEET10_LABEL = 'SHEET 10 · YOUR SURVEY BEGINS';
+/** Horizon directions of the cardinal labels (world frame: +X east, -X west). */
+const DIR_E = Object.freeze([1, 0, 0]);
+const DIR_W = Object.freeze([-1, 0, 0]);
 
 const fmtBearing = (az) => {
   const a = (((Math.round(az * 10) / 10) % 360) + 360) % 360;
@@ -108,7 +117,10 @@ export function createDirector({ store, rig }) {
   const labelWaypoints = WAYPOINT_LABEL.map((text, k) => ({ id: `wp${k}`, text, world: [0, L.INSTRUMENT_Y, 0], visible: false, signed: false }));
   const labelHill = { id: 'hill', text: '', world: [0, 0, 0], align: [0.5, 1], visible: false };
   const labelSheet10 = { id: 'sheet10', text: SHEET10_LABEL, world: [-L.CONTACT.end, 0.02, 0], offset: [0, -16], align: [0.5, 1], visible: false, gilt: false };
-  f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10];
+  // The cardinal letter over the horizon mark the view faces: E in the hero, W at 09, where the long gilt point and its
+  // resting bearing aim at it (review art-06). A bare DM Mono letter (components.css .world-label.is-cardinal).
+  const labelCardinal = { id: 'cardinal', text: 'E', dir: DIR_E, offset: [0, -6], align: [0.5, 1], className: 'is-cardinal', flip: false, visible: false };
+  f.labels = [labelService, ...labelWaypoints, labelHill, labelSheet10, labelCardinal];
   let labelSide = 0;
   const serviceText = new Array(6).fill('');
   let hillTextK = -1, hillTextV = -1;
@@ -184,7 +196,18 @@ export function createDirector({ store, rig }) {
     f.index = idx; f.w = w; f.p = p;
 
     // --- camera and readout (spec 2.13) -----------------------------------------------------------------------------
-    copyCam(f.cam, rig.damp(rig.sample(idx, w, S), dt));
+    const target = rig.sample(idx, w, S);
+    if (idx === 0 && st.skyPanelOpen) {
+      const k = 1 - w;
+      if (S.layout === 'wide' && st.skyPanelSx > 0) target.sx += (st.skyPanelSx - target.sx) * k;
+      else if (S.layout === 'narrow' && st.skyPanelTop > 0 && S.vh > 0) {
+        // The horizon sits tan(pitch) / (2 tan(fov / 2)) of the height below the look point.
+        const below = Math.tan(target.pitch * D2R) / (2 * Math.tan(target.fov * D2R * 0.5));
+        const sy = Math.max(SHEET_SY_MIN, Math.min(target.sy, (st.skyPanelTop - SHEET_HORIZON_GAP) / S.vh - below));
+        target.sy += (sy - target.sy) * k;
+      }
+    }
+    copyCam(f.cam, rig.damp(target, dt));
     if (rig.moving) animating = true;
     const c = st.contact;
     const contactDone = !!(c && c.done);
@@ -387,6 +410,10 @@ export function createDirector({ store, rig }) {
     }
     labelSheet10.visible = idx >= 9 && K.done > 0.95 && f.footer < 0.3;
     labelSheet10.gilt = false;
+    // Cardinal letter: E while the hero holds (after the intro), W while 09 holds; the Sheet 10 label takes its place.
+    if (idx === 0 && w < 0.5 && f.intro >= 1) { labelCardinal.text = 'E'; labelCardinal.dir = DIR_E; labelCardinal.visible = true; }
+    else if (idx === 9 && f.footer < 0.3 && !labelSheet10.visible) { labelCardinal.text = 'W'; labelCardinal.dir = DIR_W; labelCardinal.visible = true; }
+    else labelCardinal.visible = false;
 
     return f;
   }

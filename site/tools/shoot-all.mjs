@@ -3,10 +3,14 @@
 //
 // Usage: node tools/shoot-all.mjs [--target page|harness] [--base http://127.0.0.1:5173] [--out qa]
 //          [--stations 01,03,F] [--themes day,night] [--layouts wide,medium,narrow] [--motion normal,reduced]
-//          [--modules all] [--time ISO] [--lat 4.711] [--lon -74.0721] [--wait 2500] [--settle 1500] [--no-checks]
+//          [--modules all] [--time ISO] [--lat 4.711] [--lon -74.0721] [--quality medium] [--wait 2500] [--settle 1500]
+//          [--no-checks]
 //   --target page     (default) index.html, scrolled so the reading line sits inside each station's hold
 //   --target harness  dev.html?modules=…&station=<key> (the footer F gets f.footer=1 and a full-screen pine rect)
 //   time / lat / lon default to reference sky A (spec 8) and are passed to both targets as URL parameters.
+//   --quality high|medium|low|auto (default medium) appends &quality=<tier> to both targets, so the matrix does not
+//   depend on the QA machine (a 4-thread box auto-detects the low tier); auto leaves the tier to the page. Shoot the
+//   phone layout's low pass separately: --layouts narrow --quality low (phones are always low).
 // Exit code 0 when every shot has no console errors and every pixel check passes.
 
 import { createRequire } from 'node:module';
@@ -30,6 +34,8 @@ const WAIT = +opt('wait', 2500);
 const SETTLE = +opt('settle', 1500);
 const CHECKS = !args.includes('--no-checks');
 const SKY = { time: opt('time', '2026-12-02T02:00:00Z'), lat: opt('lat', '4.711'), lon: opt('lon', '-74.0721') };
+const QUALITY = opt('quality', 'medium');
+if (!['high', 'medium', 'low', 'auto'].includes(QUALITY)) { console.error(`--quality must be high, medium, low or auto (got ${QUALITY})`); process.exit(2); }
 
 const STATION_KEYS = ['01', '01b', '02', '03', '04', '05', '06', '07', '08', '09', 'F'];
 const stations = list('stations', STATION_KEYS.join(','));
@@ -76,12 +82,14 @@ function checksFor(key, theme, layout, img, geo) {
 
 function harnessUrl(key, theme) {
   const q = new URLSearchParams({ modules, station: key, theme, time: SKY.time, lat: SKY.lat, lon: SKY.lon, hud: '0' });
+  if (QUALITY !== 'auto') q.set('quality', QUALITY);
   if (key === 'F') { q.set('f.footer', '1'); q.set('f.pine', '[[0,0,100000,100000]]'); }
   return `${BASE}/dev.html?${q}`;
 }
 
 function pageUrl() {
   const q = new URLSearchParams({ time: SKY.time, lat: SKY.lat, lon: SKY.lon });
+  if (QUALITY !== 'auto') q.set('quality', QUALITY);
   return `${BASE}/?${q}`;
 }
 
@@ -198,7 +206,7 @@ async function main() {
     await context.close();
   }
   await browser.close();
-  writeFileSync(resolve(OUT, 'report.json'), JSON.stringify({ target: TARGET, base: BASE, sky: SKY, failures, shots: report }, null, 2));
+  writeFileSync(resolve(OUT, 'report.json'), JSON.stringify({ target: TARGET, base: BASE, sky: SKY, quality: QUALITY, failures, shots: report }, null, 2));
   console.log(`\n${report.length - failures} / ${report.length} shots pass · report: ${resolve(OUT, 'report.json')}`);
   process.exit(failures ? 1 : 0);
 }

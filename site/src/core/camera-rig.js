@@ -62,7 +62,7 @@ export function layoutMode(w, h) {
  * the footer reads 270 in both hemispheres). sample() blends it and damp() damps it like the other fields.
  */
 export function createCamParams(src) {
-  const p = { az: 90, pitch: 12, dist: 0, height: 1.7, fov: 42, sx: 0.7, sy: 0.5, bearing: 90 };
+  const p = { az: 90, pitch: 14.5, dist: 0, height: 1.7, fov: 50, sx: 0.68, sy: 0.5, bearing: 90 };
   if (src) {
     p.az = src.az; p.pitch = src.pitch; p.dist = src.dist; p.height = src.height; p.fov = src.fov; p.sx = src.sx; p.sy = src.sy;
     p.bearing = typeof src.bearing === 'number' ? src.bearing : src.az;
@@ -131,11 +131,13 @@ function circlePoints(r, n, y, out) {
 /** Flat [x,y,z,…] arrays of the projected subjects of the ground stations (spec 2.13), keyed by station index. */
 function fitSubjects(s) {
   const subj = {};
-  // 04 and 08: the bezel circle r = 5.4, 16 samples. 04 also keeps the anchors of its five waypoint labels (r = 6.3 at
-  // az 90 + s · 45 · k) on the canvas: at f = 1 the W label's anchor lies past the right edge, and a label whose anchor
-  // is off the canvas is not shown (world/labels.js).
-  subj[8] = circlePoints(5.4, 16, LAYOUT.INSTRUMENT_Y, []);
-  subj[4] = subj[8].slice();
+  // 04: the bezel circle r = 5.4, 16 samples, plus the anchors of its five waypoint labels (r = 6.3 at az 90 + s · 45 · k),
+  // kept on the canvas: at f = 1 the W label's anchor lies past the right edge, and a label whose anchor is off the
+  // canvas is not shown (world/labels.js).
+  // 08: the rose macro. The subject is the rose itself (a circle r = 4.0 just outside the W tip at 3.92, so it fits at
+  // any drag angle); the bezel is allowed to crop at the frame edges.
+  subj[8] = circlePoints(4.0, 16, LAYOUT.INSTRUMENT_Y, []);
+  subj[4] = circlePoints(5.4, 16, LAYOUT.INSTRUMENT_Y, []);
   for (let k = 0; k < 5; k++) {
     const a = (90 + s * 45 * k) * D2R;
     subj[4].push(Math.sin(a) * LAYOUT.WAYPOINT_LABEL_R, LAYOUT.INSTRUMENT_Y, -Math.cos(a) * LAYOUT.WAYPOINT_LABEL_R);

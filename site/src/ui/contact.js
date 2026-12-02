@@ -11,7 +11,9 @@
 // - Submit: fetch(FORM_ENDPOINT, POST, application/x-www-form-urlencoded) with the form's own fields, which include
 //   form-name=survey and the Netlify honeypot `website`. While sending, the button is aria-disabled and the status
 //   line (#form-status, role=status) reads 'Sending…'.
-//   · HTTP 2xx: 'Thank you. A consultant will reply within one business day.'; the form becomes read-only;
+//   · HTTP 2xx: 'Thank you. A consultant will reply within one business day.'; the form becomes read-only (the
+//     submit button turns aria-disabled, not disabled, so keyboard focus stays on it while role=status announces the
+//     thank-you; a disabled button would drop focus to <body>, review int-01);
 //     store.contact.done = true and store.contact.symbol = the chosen focus (0..5 in SERVICES order, 6 for
 //     'Not sure yet', which the markers draw as a ring). Only this path triggers the Sheet 10 waypoint.
 //   · Anything else (non-2xx, network error): 'That did not go through. Please write to <EMAIL>.'; the form stays
@@ -125,14 +127,15 @@ export function initContact({ store, endpoint = FORM_ENDPOINT, email = EMAIL, fe
       if (f.el.tagName === 'SELECT') f.el.disabled = true;
       else /** @type {HTMLInputElement} */ (f.el).readOnly = true;
     }
-    if (submit) /** @type {HTMLButtonElement} */ (submit).disabled = true;
+    // aria-disabled keeps the focused button focusable; the submit handler already ignores it once `sent`.
+    if (submit) submit.setAttribute('aria-disabled', 'true');
   }
 
   function setSending(on) {
     sending = on;
     if (submit) {
       if (on) submit.setAttribute('aria-disabled', 'true');
-      else submit.removeAttribute('aria-disabled');
+      else if (!sent) submit.removeAttribute('aria-disabled');
     }
     form.setAttribute('aria-busy', on ? 'true' : 'false');
   }

@@ -45,6 +45,7 @@ uniform float uGiltBearing;
 uniform float uGiltRoute;
 uniform float uGiltMethod;
 uniform float uFooter;
+uniform float uInkGain;
 uniform vec3 uIvory;
 uniform vec3 uVellum;
 uniform vec3 uRule;

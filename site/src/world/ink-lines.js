@@ -112,7 +112,7 @@ void main(){
   vec3 col = mix(uDayInk, uNightInk, n);
   float a = mix(uDayAlpha, uNightAlpha, n);
   if (vPlate > 0.5) { col = uPlateInk; a *= uPlateAlpha * smoothstep(0.0, 0.15, uMisreg); }
-  a *= cov * smoothstep(radians(-0.5), radians(2.0), alt) * (1.0 - calmMask()) * (1.0 - uFooter);
+  a *= cov * smoothstep(radians(-0.5), radians(2.0), alt) * (1.0 - calmMask()) * (1.0 - uFooter) * uInkGain;
   if (a < 0.002) discard;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>

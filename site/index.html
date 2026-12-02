@@ -52,6 +52,17 @@
       }
     } catch (e) {}
     if (!ok) cl.add('no-webgl');
+
+    // First-load intro (once per session, from the hero, motion allowed): decided before first paint, so the poster
+    // never paints a horizon rule that the intro would erase and redraw from E. main.js removes the class whenever
+    // the intro will not play or the 3D does not come, so the poster's rule returns.
+    try {
+      var calm = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var seen = false;
+      try { seen = w.sessionStorage.getItem('anduril-intro') === '1'; } catch (e) {}
+      var hash = w.location.hash;
+      if (!plain && ok && !calm && !seen && (!hash || hash === '#top')) cl.add('intro-planned');
+    } catch (e) {}
   })(document, window);
 </script>
 
@@ -227,27 +238,33 @@
             </div>
           </div>
 
-          <form id="sky-place" class="sky-place">
-            <label class="sky-coord">
-              <span class="mono-label" aria-hidden="true">Lat</span><span class="sr-only">Latitude</span>
-              <input id="sky-lat" type="number" inputmode="decimal" step="0.01" min="-90" max="90" autocomplete="off">
-            </label>
-            <label class="sky-coord">
-              <span class="mono-label" aria-hidden="true">Lon</span><span class="sr-only">Longitude</span>
-              <input id="sky-lon" type="number" inputmode="decimal" step="0.01" min="-180" max="180" autocomplete="off">
-            </label>
-            <button class="chip chip--ink" type="submit">Chart</button>
-          </form>
+          <!-- Place and stars: always open on wide and medium (its summary hidden); folded in the compact narrow sheet. -->
+          <details id="sky-more" class="sky-more">
+            <summary class="sky-more-summary">Place and stars<span class="sky-more-caret" aria-hidden="true"></span></summary>
+            <div class="sky-more-body">
+              <form id="sky-place" class="sky-place">
+                <label class="sky-coord">
+                  <span class="mono-label" aria-hidden="true">Lat</span><span class="sr-only">Latitude</span>
+                  <input id="sky-lat" type="number" inputmode="decimal" step="0.01" min="-90" max="90" autocomplete="off">
+                </label>
+                <label class="sky-coord">
+                  <span class="mono-label" aria-hidden="true">Lon</span><span class="sr-only">Longitude</span>
+                  <input id="sky-lon" type="number" inputmode="decimal" step="0.01" min="-180" max="180" autocomplete="off">
+                </label>
+                <button class="chip chip--ink" type="submit">Chart</button>
+              </form>
 
-          <div class="sky-where">
-            <button id="sky-locate" class="chip" type="button"><svg class="i-step" aria-hidden="true" focusable="false"><use href="#i-locate"/></svg>Use my location</button>
-            <button id="sky-studio" class="chip" type="button" hidden>Studio sky</button>
-          </div>
+              <div class="sky-where">
+                <button id="sky-locate" class="chip" type="button"><svg class="i-step" aria-hidden="true" focusable="false"><use href="#i-locate"/></svg>Use my location</button>
+                <button id="sky-studio" class="chip" type="button" hidden>Studio sky</button>
+              </div>
 
-          <div class="sky-stars-block">
-            <p id="sky-stars-label" class="mono-label">Bright stars above you now</p>
-            <ul id="sky-stars" class="sky-stars" aria-labelledby="sky-stars-label"></ul>
-          </div>
+              <div class="sky-stars-block">
+                <p id="sky-stars-label" class="mono-label">Bright stars above you now</p>
+                <ul id="sky-stars" class="sky-stars" aria-labelledby="sky-stars-label"></ul>
+              </div>
+            </div>
+          </details>
         </div>
       </details>
     </div>

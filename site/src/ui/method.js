@@ -8,13 +8,16 @@
 // selects that route and scrolls to the target; later hash changes (Back / Forward, native anchors) do the same.
 //
 // Bearing ledger: a.bearing-link[data-bearing="0..4"] point at #leg-<route>-<n> of the selected route (rewritten on
-// every tab change). With a scrollTo callback (Lenis) a click scrolls there smoothly; without one the native anchor
-// works. Hovering a leg card, focus inside it, or keyboard focus on its bearing link sets store.legFocus (-1..4; a
-// store field this module adds, -1 at init): the director highlights that waypoint (the active ring) without touching
-// the scroll-driven signing.
+// every tab change). With a scrollTo callback (Lenis) a click scrolls there smoothly and focus moves to the leg card
+// (tabindex -1, core/scroll.js focusTarget: no focus scroll), so the next Tab continues from the card (review
+// int-01); without one the native anchor works. Hovering a leg card, keyboard focus inside it, or keyboard focus on its
+// bearing link sets store.legFocus (-1..4; a store field this module adds, -1 at init): the director highlights that
+// waypoint (the active ring) without touching the scroll-driven signing. Focus that arrives by pointer (no
+// :focus-visible) does not count, so a clicked ledger link never pins a waypoint while the wheel scrolls on.
 //
 // "Start this route" ([data-start-route="<id>"]) presets the 09 select #f-focus (and fires its change event, so
-// ui/contact.js inks the focus leg), then follows its #contact href (through scrollTo when given).
+// ui/contact.js inks the focus leg), then follows its #contact href (through scrollTo when given) and focuses the
+// #contact section, as the header's anchors do.
 //
 // Leg states come from the director: frame(f) applies f.method.active (.leg.is-active) and f.method.signed[k] > 0.5
 // (.leg.is-signed: the filled waypoint and the gilt tick on the Waypoint row) to the visible route's five legs,
@@ -29,6 +32,7 @@
 // Store fields written: route (0..5), legFocus (-1..4). Read: route, reducedMotion.
 
 import { SERVICES } from '../world/layout.js';
+import { focusTarget } from '../core/scroll.js';
 
 const reducedMq = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -154,6 +158,7 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
       if (!leg) return;
       e.preventDefault();
       scrollToTarget(leg);
+      focusTarget(leg);
     }, on);
     a.addEventListener('focus', () => { if (a.matches(':focus-visible')) setLegFocus(k); }, on);
     a.addEventListener('blur', () => clearLegFocus(k), on);
@@ -166,8 +171,11 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
     const k = +leg.dataset.leg || 0;
     leg.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') setLegFocus(k); }, on);
     leg.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') clearLegFocus(k); }, on);
-    // Focus inside a card (a #leg-<id>-<n> target given tabindex, or any focusable content) counts as hovering it.
-    leg.addEventListener('focusin', () => setLegFocus(k), on);
+    // Keyboard focus inside a card (a #leg-<id>-<n> target given tabindex, or any focusable content) counts as
+    // hovering it; focus from a pointer click does not (the pointer already hovers).
+    leg.addEventListener('focusin', (e) => {
+      if (e.target instanceof Element && e.target.matches(':focus-visible')) setLegFocus(k);
+    }, on);
     leg.addEventListener('focusout', (e) => {
       if (e.relatedTarget instanceof Node && leg.contains(e.relatedTarget)) return;
       clearLegFocus(k);
@@ -187,6 +195,7 @@ export function initMethod({ store, scrollTo, onLayoutChange, root = document } 
       if (!target) return;
       e.preventDefault();
       scrollToTarget(target);
+      focusTarget(target);
     }, on);
   });
 

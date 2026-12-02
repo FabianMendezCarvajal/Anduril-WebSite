@@ -22,9 +22,24 @@
 // x-dominant after 8 px (touch-action: pan-y keeps vertical scrolling native).
 // Escape inside the open panel closes it and returns focus to its summary.
 //
+// The open panel and the sky behind it (review int-02, int-04, a11y-03):
+// - details#sky-more ("Place and stars": the place form, "Use my location" and the star list) is kept open on wide and
+//   medium, where CSS hides its summary; in the narrow layout it starts folded, so the bottom sheet stays compact.
+// - store.skyPanelOpen mirrors the panel. On wide, store.skyPanelSx is the centre of the free band between the hero
+//   copy and the open card, as a fraction of the width (measured on toggle and resize, never per frame): the director
+//   moves the hero's look direction there, so the eastern horizon is not hidden behind the card. On a bottom sheet,
+//   store.skyPanelTop is the sheet's top edge (viewport CSS px): the director lowers the horizon to just above it.
+//   Both are 0 when they do not apply (medium, the 2D fallback).
+// - A bottom sheet (the open panel is position: fixed) sets html.sky-open: the hero copy fades and gives up its calm
+//   rect (core/scroll.js; onLayoutChange re-measures), and the whole hero above the sheet turns the sky. The sheet
+//   closes when the page scrolls more than 0.3 · innerHeight from where it opened, when keyboard focus leaves it for
+//   an element outside (WCAG 2.4.11: it would hide the focused control), and on a tap outside it (a tap on the sky, or a
+//   press anywhere but the panel, the sky and the header). When it closes with focus inside, focus returns to its
+//   summary without scrolling. Page scroll is never locked.
+//
 // Signature (wired by main.js):
 //   import { initSkyControls, computeNamedStars } from './ui/sky-controls.js';
-//   const sky = initSkyControls({ store, observer, getVisibleStars });
+//   const sky = initSkyControls({ store, observer, getVisibleStars, onLayoutChange: scroll.remeasure });
 //   sky.setStarSource(fn);   // swap the star source (e.g. world.projectNamedStars once the world exists)
 //   sky.refresh();           // re-read the star source now (e.g. once the catalogue has loaded)
 //   sky.destroy();
@@ -42,6 +57,9 @@ const MAX_STARS = 8;
 const DRAG_HOURS_PER_PX = 2 / 60;     // 1 px = 2 min
 const CLAIM_PX = 8;
 const ANNOUNCE_MS = 450;
+const SHEET_CLOSE_VH = 0.3;           // a bottom sheet closes after the page scrolled this much (× innerHeight)
+/** The bottom-sheet layout (components.css, the narrow media query). */
+const SHEET_MQ = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000)';
 
 /**
  * Altitude and azimuth (radians) of the matched named stars for a SkyState, written into reused objects.
@@ -75,10 +93,12 @@ export function computeNamedStars(sky, cat, names, out = []) {
  *   observer: ReturnType<typeof import('../astro/observer.js').createObserver>,
  *   getVisibleStars?: (() => Array<{ index: number, name: string, mag: number, alt: number, az: number }> | null) | null,
  *   studio?: { latDeg: number, lonDeg: number, place: string } | null,
+ *   onLayoutChange?: () => void,
  * }} opts
+ *   onLayoutChange: called when html.sky-open changes (main.js: scroll.remeasure, for the hero copy's calm rect).
  * @returns {{ refresh: () => void, setStarSource: (fn: Function | null) => void, destroy: () => void }}
  */
-export function initSkyControls({ store, observer, getVisibleStars = null, studio = STUDIO } = {}) {
+export function initSkyControls({ store, observer, getVisibleStars = null, studio = STUDIO, onLayoutChange = null } = {}) {
   const $ = (id) => document.getElementById(id);
   const panel = /** @type {HTMLDetailsElement|null} */ ($('sky-panel'));
   if (!observer) return { refresh() {}, setStarSource() {}, destroy() {} };
@@ -286,19 +306,114 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     starsUl.addEventListener('click', (e) => { const s = starOf(e); if (s) setStarFocus(s.idx); }, on);
   }
 
+  // --- the open panel: the sky behind it, the bottom sheet ---------------------------------------------------------------
+  const html = document.documentElement;
+  const summary = panel ? panel.querySelector(':scope > summary') : null;
+  const body = panel ? panel.querySelector('.sky-panel-body') : null;
+  const more = /** @type {HTMLDetailsElement|null} */ ($('sky-more'));
+  const heroCopy = document.querySelector('.hero-copy');
+  const sheetMq = window.matchMedia(SHEET_MQ);
+  let sheet = false;          // the open panel is a fixed bottom sheet
+  let openY = 0;              // scrollY when the sheet opened
+  let lastPointer = -1e9;     // time of the last press while a sheet is open (focus moves by pointer are not keyboard)
+  let measureRaf = 0;
+
+  /** Place and stars: open wherever the panel is a card; folded by default in the narrow layout. */
+  function syncMore() { if (more) more.open = !sheetMq.matches; }
+  syncMore();
+
+  /** Close the panel from code; focus inside it returns to the summary, without scrolling. */
+  function closePanel() {
+    if (!panel || !panel.open) return;
+    const hadFocus = panel.contains(document.activeElement) && document.activeElement !== summary;
+    panel.open = false;
+    if (hadFocus && summary) summary.focus({ preventScroll: true });
+  }
+
+  function onScroll() {
+    if (!sheet) return;
+    // Typing a latitude or longitude: a mobile browser may scroll the page to keep the field above the keyboard.
+    const a = document.activeElement;
+    if (a instanceof HTMLInputElement && a.type === 'number' && panel.contains(a)) { openY = window.scrollY; return; }
+    if (Math.abs(window.scrollY - openY) > SHEET_CLOSE_VH * window.innerHeight) closePanel();
+  }
+  /** A press outside a bottom sheet closes it, except on the sky (a tap there closes it in bindDrag, a drag turns
+   *  the sky) and on the header (the theme toggle may be wanted with the sheet open). */
+  function onOutsidePointer(e) {
+    lastPointer = performance.now();
+    const t = e.target;
+    if (!sheet || !(t instanceof Element) || panel.contains(t) || t.closest('.sky-drag, .site-header')) return;
+    closePanel();
+  }
+
+  /** Measure the open panel once (toggle, resize, the nested section) and publish what the director needs. */
+  function measureOpen() {
+    measureRaf = 0;
+    if (!panel || !store) return;
+    const open = panel.open;
+    const wasSheet = sheet;
+    sheet = open && getComputedStyle(panel).position === 'fixed';
+    let sx = 0, top = 0;
+    if (open && sheet) top = panel.getBoundingClientRect().top;
+    else if (open && store.get().layout === 'wide' && body && heroCopy) {
+      const copyRight = heroCopy.getBoundingClientRect().right, cardLeft = body.getBoundingClientRect().left;
+      if (cardLeft > copyRight) sx = (copyRight + cardLeft) / 2 / window.innerWidth;
+    }
+    const st = store.get();
+    if (st.skyPanelOpen !== open || st.skyPanelSx !== sx || st.skyPanelTop !== top) {
+      store.set({ skyPanelOpen: open, skyPanelSx: sx, skyPanelTop: top });
+    }
+    if (sheet !== wasSheet) {
+      if (sheet) {
+        openY = window.scrollY;
+        window.addEventListener('scroll', onScroll, { passive: true, signal: ac.signal });
+        document.addEventListener('pointerdown', onOutsidePointer, { capture: true, passive: true, signal: ac.signal });
+      } else {
+        window.removeEventListener('scroll', onScroll);
+        document.removeEventListener('pointerdown', onOutsidePointer, { capture: true });
+      }
+    }
+    if (html.classList.contains('sky-open') !== sheet) {
+      html.classList.toggle('sky-open', sheet);
+      if (typeof onLayoutChange === 'function') onLayoutChange();
+    }
+  }
+  function measureSoon() { if (!measureRaf) measureRaf = requestAnimationFrame(measureOpen); }
+
   if (panel) {
-    panel.addEventListener('toggle', () => {
+    panel.addEventListener('toggle', (e) => {
+      if (e.target === more) { measureSoon(); return; }   // the nested section (toggle reaches here in capture)
+      if (e.target !== panel) return;
       if (panel.open) refreshStars();
-      else if (store && starsUl && starsUl.querySelector(`button[data-star="${store.get().starFocus}"]`)) setStarFocus(-1);
-    }, on);
+      else {
+        if (store && starsUl && starsUl.querySelector(`button[data-star="${store.get().starFocus}"]`)) setStarFocus(-1);
+        const a = document.activeElement;
+        if (a && a !== summary && panel.contains(a) && summary) summary.focus({ preventScroll: true });
+      }
+      measureOpen();
+    }, { capture: true, signal: ac.signal });
     panel.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !panel.open) return;
       e.preventDefault();
       panel.open = false;
-      const summary = panel.querySelector('summary');
       if (summary) summary.focus();
     }, on);
+    // Keyboard focus leaving a bottom sheet closes it, so it never hides the focused control (a11y-03). Only for a
+    // real destination outside: a null relatedTarget (a click on blank space, the star list being rebuilt) keeps it,
+    // and so does a focus move made by a press (the outside-press rule decides those: the header keeps it open).
+    panel.addEventListener('focusout', (e) => {
+      const t = e.relatedTarget;
+      if (!panel.open || !sheet || !(t instanceof Element) || panel.contains(t)) return;
+      if (performance.now() - lastPointer < 500) return;
+      panel.open = false;
+    }, on);
+    window.addEventListener('resize', () => { if (panel.open) measureSoon(); }, { passive: true, signal: ac.signal });
+    sheetMq.addEventListener('change', () => { syncMore(); if (panel.open) measureSoon(); }, on);
   }
+  // The layout mode (core/scroll.js re-measures after a resize) decides whether the wide look shift applies.
+  const offLayout = store && panel ? store.subscribe((st, changed) => {
+    if (changed.indexOf('layout') >= 0 && panel.open) measureSoon();
+  }) : null;
 
   // --- drag to turn the sky -----------------------------------------------------------------------------------------------
   function bindDrag(el) {
@@ -328,8 +443,12 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return;
       if (g.claimed) announceSoon();
+      // A tap on the sky (no drag, no scroll) closes an open bottom sheet.
+      const tap = !g.claimed && e.type === 'pointerup'
+        && Math.abs(e.clientX - g.x) < CLAIM_PX && Math.abs(e.clientY - g.y) < CLAIM_PX;
       g = null;
       if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if (tap && sheet) closePanel();
     };
     el.addEventListener('pointerup', end, on);
     el.addEventListener('pointercancel', end, on);
@@ -351,6 +470,10 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       offObserver();
       clearTimeout(annTimer);
       cancelAnimationFrame(annRaf);
+      cancelAnimationFrame(measureRaf);
+      if (offLayout) offLayout();
+      if (html.classList.contains('sky-open')) { html.classList.remove('sky-open'); if (typeof onLayoutChange === 'function') onLayoutChange(); }
+      if (store && store.get().skyPanelOpen) store.set({ skyPanelOpen: false, skyPanelSx: 0, skyPanelTop: 0 });
       created.forEach((el) => el.remove());
     },
   };

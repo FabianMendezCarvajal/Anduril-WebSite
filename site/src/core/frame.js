@@ -80,7 +80,7 @@ export function createFrameState() {
     index: 0,
     w: 0,
     p: 0,
-    cam: { az: 90, pitch: 12, dist: 0, height: 1.7, fov: 42, sx: 0.70, sy: 0.50, bearing: 90 },
+    cam: { az: 90, pitch: 14.5, dist: 0, height: 1.7, fov: 50, sx: 0.68, sy: 0.50, bearing: 90 },
     sheet: '01',
     readout: 'SHEET 01 · 090.0° E',
     night: 0,

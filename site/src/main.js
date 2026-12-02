@@ -1,13 +1,16 @@
 // Anduril · The Westward Sky: the entry module (spec 5.3, 7.8).
 //
 // Boot order (spec 5.3):
-//   1. The inline head script has already set the theme, the plain-map flag, `js`, and `no-webgl` from a WebGL2 probe.
+//   1. The inline head script has already set the theme, the plain-map flag, `js`, `no-webgl` from a WebGL2 probe, and
+//      `intro-planned` when the first-load intro will play (the poster then paints no horizon rule for it to erase;
+//      this module removes the class when the intro will not play or the 3D does not come).
 //   2. CSS and fonts load; the H1 is the LCP.
 //   3. This module initialises the UI: store, observer, scroll mapping, camera rig, director, every ui/* module.
 //      The page is complete and interactive from here on, with or without the 3D world; the header readout ticks
 //      from the camera rig, which is pure maths.
 //   4. After `load` plus requestIdleCallback (timeout 1,200 ms) it imports world/index.js (three and the star data)
-//      and creates the world, unless WebGL is unavailable or the visitor turned on the Plain map.
+//      and creates the world, unless WebGL is unavailable or the visitor turned on the Plain map. Alongside, it imports
+//      world/terrain.js and bakes the base height field in an idle callback while the world chunk downloads.
 //   5. createWorld compiles every shader before its first frame; the first rendered frame adds html.world-ready, so
 //      the canvas fades in over 400 ms above the CSS poster, and the first-load intro (once per session) starts.
 // The loop (spec 7.8) runs on the gsap ticker: scroll → director → header → method legs → world → star tags → rose.
@@ -117,7 +120,7 @@ const remeasure = () => scroll.remeasure();
 
 const theme = initTheme({ store });
 const header = initHeader({ store, observer, onMenu: (open) => scroll.lock(open), timeZone: params.get('tz') || undefined });
-const sky = initSkyControls({ store, observer, getVisibleStars: catalogStars, studio: STUDIO });
+const sky = initSkyControls({ store, observer, getVisibleStars: catalogStars, studio: STUDIO, onLayoutChange: remeasure });
 const tags = initStarTags({ store, observer, projectNamedStars: null });
 const marquee = initMarquee({ store });
 const symptoms = initSymptoms({ store });
@@ -135,6 +138,8 @@ const introWanted = !store.get().reducedMotion
   && window.scrollY < innerHeight * 0.25
   && (!location.hash || location.hash === '#top');
 director.planIntro(introWanted);
+// The head script hid the poster's horizon rule for a planned intro; give it back when the intro will not play.
+if (!introWanted) html.classList.remove('intro-planned');
 const INTRO_SKIP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
 function skipIntro() {
   director.skipIntro();
@@ -208,6 +213,7 @@ function setProjectors(w) {
 }
 
 function disposeWorld() {
+  html.classList.remove('intro-planned');   // the poster's rule returns whenever the 3D goes
   if (!world) return;
   setProjectors(null);
   world.dispose();
@@ -223,6 +229,11 @@ const blocked = () => html.classList.contains('no-webgl') || html.classList.cont
 async function bootWorld() {
   if (world || booting || blocked()) return;
   booting = true;
+  // Bake the base height field in its own idle callback while the world chunk downloads, so ground.js's
+  // getField('base') inside createWorld is a cache hit instead of the largest slice of the boot long task. Placed after
+  // the blocked() check so Plain-map and no-webgl visitors never fetch three; if the idle callback has not fired by the
+  // time createWorld runs, ground.js bakes the field inline as before. Failure is harmless (the world import reports).
+  import('./world/terrain.js').then((t) => t.prebakeFields(['base'])).catch(() => {});
   try {
     const { createWorld } = await import('./world/index.js');
     if (blocked()) return;
@@ -245,6 +256,7 @@ async function bootWorld() {
     // No usable WebGL2 (software rendering refused, or context creation failed): the complete 2D fallback.
     console.info('[anduril] 3D sky unavailable; showing the plain map.', e && e.message ? e.message : e);
     html.classList.add('no-webgl');
+    html.classList.remove('intro-planned');
     window.__ready = true;
   } finally {
     booting = false;
@@ -262,7 +274,7 @@ function loadCatalogue() {
 
 /** After `load` + idle (or at once, for the Plain map switch turning the 3D back on). */
 function scheduleWorld(now = false) {
-  if (blocked()) { window.__ready = true; return; }
+  if (blocked()) { html.classList.remove('intro-planned'); window.__ready = true; return; }
   if (now) { bootWorld(); return; }
   const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 200));
   idle(() => bootWorld());

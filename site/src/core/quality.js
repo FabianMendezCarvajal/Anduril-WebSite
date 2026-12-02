@@ -14,18 +14,25 @@
  * @property {'high'|'medium'|'low'} name
  * @property {number} dprCap       maximum device pixel ratio
  * @property {number} budget       pixel budget of the drawing buffer, in pixels
- * @property {number} magLimit     faintest star magnitude drawn (6.0 → 5,080 stars; 5.5 → 3,018; 4.8 → 1,182)
+ * @property {number} magLimit     faintest star magnitude drawn (6.0 → 5,080 stars; 5.5 → 3,018; 5.2 → 2,195)
  * @property {number} stars        expected star count for magLimit (informational; stars.js computes its draw range)
- * @property {boolean} milkyWay    Milky Way on
+ * @property {boolean} milkyWay    Milky Way on (the night haze: one texture fetch in the full-screen backdrop)
+ * @property {boolean} milkyStipple  the day stipple of the Milky Way (a 2 × 2 cell loop with four hashes per cell inside
+ *                                 the band); off on the low tier, which keeps the cheap night haze (review art-02)
  * @property {boolean} msaa        antialias requested at renderer creation
  * @property {number} lineWidth    constellation line width, CSS px
  */
 
-/** @type {Readonly<Record<'high'|'medium'|'low', Readonly<TierConfig>>>} The tier table of spec 5.2. */
+/**
+ * @type {Readonly<Record<'high'|'medium'|'low', Readonly<TierConfig>>>} The tier table of spec 5.2. The low tier (every
+ * phone, and any machine with 4 threads or 4 GB) keeps the Milky Way's night haze and draws stars to magnitude 5.2
+ * (2,195, still one Points draw); only the day stipple is dropped (review art-02: the spec's 4.8 / Milky Way off left
+ * about 35 stars and no Milky Way in the hero).
+ */
 export const TIERS = Object.freeze({
-  high: Object.freeze({ name: 'high', dprCap: 2.0, budget: 3.7e6, magLimit: 6.0, stars: 5080, milkyWay: true, msaa: true, lineWidth: 1.0 }),
-  medium: Object.freeze({ name: 'medium', dprCap: 1.5, budget: 2.6e6, magLimit: 5.5, stars: 3018, milkyWay: true, msaa: true, lineWidth: 1.0 }),
-  low: Object.freeze({ name: 'low', dprCap: 1.5, budget: 1.6e6, magLimit: 4.8, stars: 1182, milkyWay: false, msaa: false, lineWidth: 1.25 }),
+  high: Object.freeze({ name: 'high', dprCap: 2.0, budget: 3.7e6, magLimit: 6.0, stars: 5080, milkyWay: true, milkyStipple: true, msaa: true, lineWidth: 1.0 }),
+  medium: Object.freeze({ name: 'medium', dprCap: 1.5, budget: 2.6e6, magLimit: 5.5, stars: 3018, milkyWay: true, milkyStipple: true, msaa: true, lineWidth: 1.0 }),
+  low: Object.freeze({ name: 'low', dprCap: 1.5, budget: 1.6e6, magLimit: 5.2, stars: 2195, milkyWay: true, milkyStipple: false, msaa: false, lineWidth: 1.25 }),
 });
 
 const ORDER = ['high', 'medium', 'low'];

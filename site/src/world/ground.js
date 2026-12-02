@@ -10,7 +10,8 @@
 //   - sector shear (02): each 30-degree sector slides and lifts so its contours fail to edge-match, with faint seams;
 //   - bearing lines (03): six dotted sage bearings from the bezel to the service markers; the active one re-inked over
 //     it in the gilt slot from the bezel outward;
-//   - one route line (02 stall, 09 contact): dotted, ink or the gilt slot;
+//   - one route line (02 stall, 09 contact): dotted, ink or the gilt slot; under it at 09, the resting bearing west: a
+//     faint dotted sage line from the gilt tip to r = 90, so the long point visibly aims at the W horizon;
 //   - survey hills (07): five gaussian hills with a contour every 10 score points (index at 50), countable rings; a
 //     focused hill in full ink, the others at 45 %; the base terrain flattens (uBaseMix = 1 - uHillMix).
 // Paper: mix(vellum, pine-deep, nightAt(0)), the same colour the sky backdrop paints below the horizon, so the far edge
@@ -27,7 +28,7 @@
 //
 // Module contract (spec 7.3): createGround(ctx) → { object3d, parent: 'scene', update, setTheme, setSide, dispose }.
 // Owns uHA, uHB, uMorph, uBaseMix, uChartR, uSide, uBearAz[6], uBearDraw[6], uBearAlpha, uBearActive, uRoute,
-// uRouteAlpha, uRouteInk, uHills[5], uHillMix, uHillFocus. Reads from the FrameState:
+// uRouteAlpha, uRouteInk, uRouteRest, uHills[5], uHillMix, uHillFocus. Reads from the FrameState:
 //   charted                      uChartR (0..400 world units)
 //   terrain { a, b, mix }        field ids (terrain.js fieldIds) and the crossfade A → B
 //   bearings { alpha, active, draw[6] }
@@ -38,6 +39,7 @@
 //   contact { alpha, legs, done } the 09 route west from the gilt tip (r 3.92) through the waypoints r = 8, 14, 22, 34, 52
 //                                (legs 0..5), then to r = 90 with done; in the gilt slot (gilt.route), else ink.
 //                                It takes precedence over the stall route when both are set (one route at a time).
+//                                contact.alpha also draws the resting bearing west (uRouteRest), sage, r 3.92 → 90.
 //   survey { mix, scores[5], focus }   hills: heights = scores, rising with mix; focus -1..4
 // misreg, shear, calm, intro, footer, night and the gilt slot arrive through the shared uniforms.
 // No per-frame allocation: update() writes uniforms in place and touches a texture only when a field id changes.
@@ -94,6 +96,7 @@ uniform float uBearActive;  // index of the active bearing, or -1
 uniform vec4 uRoute;        // (az radians, r0, r1, drawn 0..1)
 uniform float uRouteAlpha;
 uniform float uRouteInk;    // 0 ink, 1 the gilt slot (× uGiltRoute)
+uniform float uRouteRest;   // 0..1: the 09 resting bearing west, a faint sage line from the gilt tip to r = 90
 uniform vec4 uHills[5];     // (x, z, score, sigma)
 uniform float uHillMix;
 uniform float uHillFocus;   // focused hill index, or -1
@@ -110,6 +113,9 @@ varying vec2 vP;
 #define G_HILL_STEP ${glf(L.HILLS.interval)}
 #define G_HILL_INDEX ${glf(L.HILLS.index)}
 #define G_SECTOR ${glf(30 * D2R)}
+#define G_CONTACT_AZ ${glf(270 * D2R)}
+#define G_CONTACT_R0 ${glf(L.CONTACT.r0)}
+#define G_CONTACT_END ${glf(L.CONTACT.end)}
 
 // --- height surface ------------------------------------------------------------------------------------------
 // One texel at integer lattice index i (texel i is centred on world i - 127.5), mirrored beyond the field's edges like
@@ -247,7 +253,11 @@ void main(){
   float n = nightAt(0.0);                  // the ground is at a01 = 0; pine panels give local night
   float calm = calmMask();
   float intro = smoothstep(0.4, 0.9, uIntro);
-  float fade = (1.0 - calm) * (1.0 - uFooter) * intro;
+  // Calm: 8 % of the ink at the nominal calm peak (0.8), none under prefers-contrast: more (0.95), as the bezel.
+  float fade = (1.0 - min(calm * 1.15, 1.0)) * (1.0 - uFooter) * intro;
+  // Decorative ink (contours, seams, the resting bearings and route) at 50 % under prefers-contrast: more (spec 6.7);
+  // feedback ink (the active bearing, the routes, the survey hills) keeps full strength.
+  float inkFade = fade * uInkGain;
   float camDist = distance(cameraPosition, vec3(p.x, 0.0, p.y));
 
   // Paper: exactly the colour the sky backdrop paints below the horizon. Transparent from the horizon down to 24 CSS px
@@ -262,7 +272,7 @@ void main(){
 
   // 1. Terrain contours: plate B (sage, out of register) under plate A.
   if (uBaseMix > 0.001) {
-    float cf = fade * smoothstep(G_PLATE0, G_PLATE1, r) * (1.0 - smoothstep(G_FADE0, G_FADE1, r));
+    float cf = inkFade * smoothstep(G_PLATE0, G_PLATE1, r) * (1.0 - smoothstep(G_FADE0, G_FADE1, r));
     float aMinor = mix(${glf(ALPHA.contour[0])}, ${glf(ALPHA.contour[1])}, n) * cf;
     float aIndex = mix(${glf(ALPHA.index[0])}, ${glf(ALPHA.index[1])}, n) * cf;
     vec3 tA = gSheared(p);
@@ -286,7 +296,7 @@ void main(){
     float acrossPx = dot(p, nrm) / max(length(vec2(dot(dpx, nrm), dot(dpy, nrm))), 1e-6);
     float along = dot(p, vec2(sin(ak), -cos(ak)));
     float seam = aaLine(acrossPx, 1.0, 1.0) * smoothstep(G_BEAR0, G_BEAR0 + 1.0, along) * (1.0 - smoothstep(G_FADE0, G_FADE1, r));
-    gOver(acc, inkLine, seam * 0.3 * uShear * fade);
+    gOver(acc, inkLine, seam * 0.3 * uShear * inkFade);
   }
 
   // 3. Survey hills (07): a contour every 10 score points where H > 5, the index at 50. H is the highest of the five
@@ -324,8 +334,16 @@ void main(){
       if (abs(float(k) - uBearActive) < 0.5)
         act = gDotted(p, dpx, dpy, uBearAz[k], G_BEAR0, G_BEAR0 + (G_BEAR1 - G_BEAR0) * uBearDraw[k], 1.75);
     }
-    gOver(acc, uSage, rest * mix(${glf(ALPHA.bearing[0])}, ${glf(ALPHA.bearing[1])}, n) * uBearAlpha * fade);
+    gOver(acc, uSage, rest * mix(${glf(ALPHA.bearing[0])}, ${glf(ALPHA.bearing[1])}, n) * uBearAlpha * inkFade);
     gOver(acc, mix(ink, giltSlot(n), uGiltBearing), act * 0.95 * uBearAlpha * fade);
+  }
+
+  // 5a. The resting bearing west (09): from the gilt tip (r 3.92) through the five form waypoints to the Sheet 10 point
+  //     (r 90), a faint dotted sage line like the 03 rest bearings, so the long point visibly aims at the W horizon
+  //     before any field is filled. The contact route below re-inks it leg by leg in the gilt slot.
+  if (uRouteRest > 0.001) {
+    float rc = gDotted(p, dpx, dpy, G_CONTACT_AZ, G_CONTACT_R0, G_CONTACT_END, 1.0);
+    gOver(acc, uSage, rc * mix(${glf(ALPHA.bearing[0])}, ${glf(ALPHA.bearing[1])}, n) * uRouteRest * inkFade);
   }
 
   // 5. The route (02 stall in ink, 09 contact in the gilt slot): dotted, 1.75 px.
@@ -359,6 +377,7 @@ void main(){
     uRoute: { value: new Vector4(0, L.STALL.r0, L.STALL.r1, 0) },
     uRouteAlpha: { value: 0 },
     uRouteInk: { value: 0 },
+    uRouteRest: { value: 0 },
     uHills: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 0, L.HILLS.sigma)) },
     uHillMix: { value: 0 },
     uHillFocus: { value: -1 },
@@ -444,8 +463,11 @@ void main(){
       own.uBearActive.value = br && br.active >= 0 ? br.active : -1;
       if (br && br.draw) for (let k = 0; k < 6; k++) own.uBearDraw.value[k] = clamp01(br.draw[k]);
 
-      // One route at a time: the 09 contact route when it has legs, else the 02 stall.
+      // The 09 resting bearing west: with the contact section (w of the 08 → 09 turn, then 1; uFooter fades it out).
       const c = f.contact;
+      own.uRouteRest.value = c ? clamp01(c.alpha) : 0;
+
+      // One route at a time: the 09 contact route when it has legs, else the 02 stall.
       const route = own.uRoute.value;
       if (c && c.alpha > 0 && (c.legs > 0 || c.done > 0)) {
         const legs = Math.max(0, Math.min(5, c.legs));
