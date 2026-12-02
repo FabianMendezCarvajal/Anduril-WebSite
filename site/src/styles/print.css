@@ -1,0 +1,186 @@
+/* ==========================================================================
+   print.css: the survey on paper (review resp-10). Loaded last on both
+   pages, so it overrides the screen sheets; !important only where a
+   fallback or state selector would otherwise outrank it.
+
+   Chrome lays an A4 or Letter page out at about 700 CSS px, the narrow
+   layout, and prints without backgrounds unless asked. So on paper:
+   - day ink on white in either theme, and the pine panels (06, 09, the
+     footer) print as ruled white sheets in pine ink: their ivory text and
+     the white client logos would print white on white;
+   - nothing fixed (the header, frame, skip link, mat and grain repeated on
+     every page) and nothing of the 3D world or its controls;
+   - all six route panels and every <details> row (main.js opens the closed
+     rows on beforeprint and closes them again on afterprint);
+   - no viewport-tall sheets, plates or scroll room, and cards never split.
+   ========================================================================== */
+@media print {
+  @page { margin: 14mm 12mm; }
+
+  /* ---- Day ink on white, whatever the theme; the pine panels too ---- */
+  :root,
+  :root[data-theme],
+  :root:not([data-theme]),
+  [data-pine],
+  .on-pine {
+    --paper: #FFFFFF;
+    --paper-2: #FFFFFF;
+    --rule: #D3CAB4;
+    --ink: #143D31;
+    --ink-2: #37614E;
+    --label: #37614E;
+    --gilt-text: #7A5D18;
+    --focus: #7A5D18;
+    --grain-opacity: 0;
+    color-scheme: light;
+  }
+  /* No transitions or animations: the registered theme tokens would glide to their print values during the snapshot,
+     and the marquee would print wherever its loop happened to be. */
+  *,
+  *::before,
+  *::after { transition: none !important; animation: none !important; }
+  html,
+  body { background: #FFFFFF; }
+
+  /* ---- Nothing fixed, nothing of the 3D world, no screen-only controls ---- */
+  body::before,
+  body::after,
+  .skip-link,
+  #world,
+  .world-poster,
+  .world-labels,
+  .sheet-frame,
+  .site-menu,
+  .primary-nav,
+  .site-header .readout,
+  .header-actions,
+  .doc-back,
+  .sky-drag,
+  .sky-hint,
+  .sky-note,
+  .sky-panel,
+  .rose-handle,
+  .plate,
+  .legend-pause,
+  .route-tabs,
+  #survey-try,
+  #rose-turn,
+  #plain-map { display: none !important; }
+
+  /* The header prints once, as the letterhead of the first page. */
+  .site-header { position: static; }
+
+  /* ---- Sheets: no viewport heights, plates or scroll room ---- */
+  .sheet,
+  .sheet--hero,
+  .hero-inner,
+  .site-footer { min-height: 0 !important; }
+  .sheet:not(.sheet--hero) { padding-block: 40px 0 !important; }
+  .hero-inner { padding-block: 32px 24px !important; }
+  .sheet-inner > .sec-head { padding-top: 0; }
+  .sec-body,
+  .sheet--manifesto .sheet-inner { padding-bottom: 16px; background: none; }
+
+  /* Block flow, as on narrow screens, for every grid that runs across page breaks: Chrome's grid fragmentation did
+     not push the rows after an item a break moved on, so they printed under it (the "We measure" list under a leg
+     card, the submit row over the textarea), and headings kept with their content only in block flow. */
+  .sheet-inner,
+  .sec-body,
+  .doc-body,
+  .contact-panel,
+  .survey-form,
+  .field-row { display: block; }
+  .sec-body > * + * { margin-top: 40px; }
+  .contact-panel > * + * { margin-top: 40px; }
+  .doc-body > * + * { margin-top: 14px; }
+  .survey-form > * + *,
+  .field-row > * + * { margin-top: 20px; }
+
+  /* ---- Pine panels: no fill, no edge shadows (an inset shadow prints even without backgrounds) ---- */
+  .sheet--pine,
+  .contact-panel,
+  .footer-band { background: none !important; box-shadow: none !important; }
+  .contact-panel { border: 1px solid var(--rule); }
+  /* The pine set's fixed ivory text and fields, in ink. */
+  .wordmark,
+  .field-error,
+  .form-status,
+  .field input,
+  .field select,
+  .field textarea { color: var(--ink); }
+  .legal p { color: var(--ink-2); }
+  .field input,
+  .field select,
+  .field textarea { background: none; border-color: var(--rule); border-bottom-color: var(--ink-2); }
+  .field textarea::placeholder { color: var(--ink-2); }
+  .select-wrap::after { border-color: var(--ink); }
+  /* The footer's rose: the SVG mark in ink (the canvas rose it hands over to is gone). */
+  .rose-window-mark { opacity: 1 !important; }
+  .rose-window-mark g { fill: var(--ink); }
+
+  /* Buttons print as ruled ink boxes (a solid one would lose its fill and print white on white). */
+  .btn,
+  .btn-solid,
+  .form-foot .btn-solid {
+    color: var(--ink) !important;
+    background: none !important;
+    border-color: var(--ink) !important;
+  }
+
+  /* The cards' corner ticks are an absolute overlay above the card's content; with backgrounds off Chrome printed it
+     as an opaque sheet over the case sheets and the survey card's head and findings. */
+  .card::before,
+  .contact-panel::before { display: none; }
+
+  /* The white one-colour client logos print black. */
+  .logo { filter: brightness(0); }
+
+  /* ---- The legend strip: a static, wrapped list ---- */
+  .legend-strip { background: none; }
+  .legend-viewport { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .legend-track { width: auto; transform: none; will-change: auto; }
+  .legend-run { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; padding: 6px 0; }
+  .legend-run + .legend-run { display: none; }
+  .legend-item { padding: 8px 16px; }
+
+  /* ---- 04: every route, stacked (the tabs only switch between them) ---- */
+  /* Each panel and its legs in block flow (the screen's grid gaps as margins): Chrome's grid fragmentation did not
+     push the rows after a leg card that a page break moved on (break-inside below), so the "We measure" list printed
+     under the moved card. */
+  .route-panel,
+  .route-panel[hidden] { display: block !important; }
+  .route-panel > * + * { margin-top: 28px; }
+  .route-panel + .route-panel { margin-top: 40px; }
+  .legs { display: block; }
+  .leg + .leg { margin-top: 14px; }
+
+  /* ---- Scales drawn as fills (04's route scale, 07's score bars and their ruler): keep them on paper ---- */
+  .route-scale-bar,
+  .survey-bar,
+  .survey-bar-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* ---- Page breaks ---- */
+  h1,
+  h2,
+  h3,
+  h4,
+  .sec-head,
+  .route-head,
+  .kicker { break-after: avoid; }
+  h1,
+  h2,
+  h3,
+  h4 { break-inside: avoid; }
+  .leg,
+  .name-note,
+  .field,
+  .form-foot,
+  .case,
+  .survey-card,
+  .logo-cell,
+  .contact-panel,
+  .route-row,
+  .ledger-row,
+  .principles > *,
+  .numbers > * { break-inside: avoid; }
+}

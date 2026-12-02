@@ -240,6 +240,8 @@
   :root:is(.no-webgl, .plain-map, .no-js) .hero-inner > .hero-copy { margin-bottom: 0; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-note { margin-top: 32px; }
   :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { align-self: flex-start; }
+  /* JS off: the nav and the Menu button are gone, so the header links to the footer index instead (review resp-11). */
+  .no-js .menu-link { display: inline-flex; align-items: center; justify-content: center; }
 }
 
 /* --------------------------------------------------------------------------
@@ -261,6 +263,12 @@
 /* Mirrored so the gilt point aims at the bezel's W (sky-chart convention: east on the left). */
 .no-js .hero-figure { width: 100%; height: 100%; transform: scaleX(-1); }
 .no-js .plan-grid { display: none; }
+
+/* The header readout and the frame's sheet and clock are written by ui/header.js: without JS they would stay frozen
+   at 'Sheet 01' and '--:--' (review resp-11). The readout keeps its grid track, so the header actions stay flush right. */
+.no-js .readout { visibility: hidden; }
+.no-js #frame-coords,
+.no-js #frame-clock { display: none; }
 
 /* Buttons that only work with JS. */
 .no-js #theme-toggle,

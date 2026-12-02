@@ -134,6 +134,21 @@ const contact = initContact({ store, scrollTo, onLayoutChange: remeasure });
 const fallbackSky = initFallbackSky({ store, observer });
 const plain = initPlainMap({ store, onDisable: disposeWorld, onEnable: () => scheduleWorld(true) });
 
+// Print (review resp-10): closed <details> rows print only their summaries, so open them for the printout and close
+// them again afterwards. The sky panel's own rows stay as they are (styles/print.css hides the panel).
+const printOpened = [];
+window.addEventListener('beforeprint', () => {
+  for (const d of document.querySelectorAll('main details:not([open])')) {
+    if (d.closest('.sky-panel')) continue;
+    d.open = true;
+    printOpened.push(d);
+  }
+});
+window.addEventListener('afterprint', () => {
+  for (const d of printOpened) d.open = false;
+  printOpened.length = 0;
+});
+
 // --- 4. The first-load intro (spec 3.3) ---------------------------------------------------------------------------
 const introWanted = !store.get().reducedMotion
   && readSession(STORAGE.intro) !== '1'

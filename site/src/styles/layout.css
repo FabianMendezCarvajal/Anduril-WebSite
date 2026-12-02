@@ -348,6 +348,15 @@ main {
   box-shadow: inset 0 48px 0 0 var(--pine-panel-edge), inset 0 -48px 0 0 var(--pine-panel-edge);
   color: var(--ink);
 }
+/* 06 is the day visitor's one window onto the night sky (spec 3.10: the real night sky glimmers through the pine). At
+   94 % its stars and figures sat within 1-3 levels of the pine, a flat block (review art-13), so 06 alone lets about
+   14 % through; 09's form panel stays at 94 %. Its opaque edge takes this interior's colour (0.86 pine over local
+   night) instead of --pine-panel-edge, or the 48 px band would read as a seam. prefers-contrast and the fallbacks set
+   opaque pine (components.css, fallback.css). */
+.sheet--clients {
+  background: rgba(20, 61, 49, .86);
+  box-shadow: inset 0 48px 0 0 #133A2F, inset 0 -48px 0 0 #133A2F;
+}
 .sheet--clients .sheet-inner > .sec-head,
 .sheet--clients .lede { grid-column: 1 / 8; }
 .sheet--clients .logo-grid,
@@ -459,8 +468,8 @@ main {
 
 /* ==========================================================================
    Narrow: phones (either orientation) and portrait tablets. Single column,
-   16 px gutters, no frame, no readout; "figure between texts" with plates
-   (spec 5.1).
+   16 px gutters (growing to 40 px from 600 px wide, below), no frame, no
+   readout; "figure between texts" with plates (spec 5.1).
    ========================================================================== */
 @media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   :root {
@@ -596,12 +605,22 @@ main {
   .footer-mark-inner { grid-template-columns: minmax(0, 1fr); row-gap: 20px; justify-items: start; }
   .footer-end { justify-self: start; }
 }
+/* Narrow at 600 px and wider (portrait tablets, landscape phones): the gutters grow with the width, up to 40 px, so a
+   768 or 1024 px portrait tablet no longer reads as a stretched phone with 16 px edges (review resp-14). The same
+   three narrow conditions as above, each from 600 px; components.css pairs the logo grid and the principles there. */
+@media (min-width: 600px) and (max-width: 767.98px), (min-width: 600px) and (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (min-width: 600px) and (max-width: 1199.98px) and (max-height: 499.98px) {
+  :root { --margin: clamp(16px, 4vw, 40px); }
+}
 
 /* ==========================================================================
    privacy.html: one plain sheet in the same type and colours
    ========================================================================== */
-.doc-header { grid-template-columns: minmax(0, 1fr) auto; }
-.doc-back { min-height: 44px; padding: 12px 18px; }
+/* Two auto columns pushed apart: the brand keeps its own width, so at 320 px the button wraps to two lines beside the
+   wordmark instead of covering it (a 1fr brand cell shrank to 62 px under the nowrap button; review resp-08). */
+.doc-header { grid-template-columns: auto auto; justify-content: space-between; column-gap: 12px; }
+/* Scoped to the header: components.css loads later, so a bare .doc-back lost to .btn's 48 px and 14 px 22 px. The same
+   size as the home page's header CTA. */
+.doc-header .doc-back { min-height: 44px; padding: 12px 18px; }
 .doc-sheet { min-height: 0; }
 .doc-sheet .sheet-inner > .doc-head { grid-column: 1 / 9; margin-bottom: 32px; }
 .doc-head h1 { font-size: clamp(44px, 6vw, 88px); }
@@ -612,5 +631,6 @@ main {
 .doc-footer { min-height: 0; }
 @media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   .doc-sheet { padding-block: 112px 72px; }
-  .doc-back { padding-inline: 14px; }
+  /* Slimmer padding, so the two-line button (narrow .btn wraps) stays inside the 60 px header. */
+  .doc-header .doc-back { padding-inline: 14px; padding-block: 8px; }
 }

@@ -32,7 +32,7 @@
   --pine-surface: #123529;
   --pine-rule: #22493D;
   --ivory-2: #BFD0C6;
-  --pine-panel: rgba(20, 61, 49, .94);   /* 06 and 09 panels over the scene */
+  --pine-panel: rgba(20, 61, 49, .94);   /* the 09 panel over the scene (06 is 86 %, layout.css) */
   --pine-panel-edge: #143C30;             /* --pine-panel over local night (pine-deep), opaque: the panels' 48 px edge */
 
   /* ---- Day: ivory paper, pine ink ---- */

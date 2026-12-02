@@ -28,7 +28,9 @@
 //   view through scrollTo if it is not visible (an older #contact return, a late layout shift; review int-09).
 //   Without JS, a CSS :target rule prints the same line (components.css).
 // JS sets novalidate on the form, so the browser's bubbles never compete with these messages; without JS the native
-// `required` validation and the native POST still work.
+// `required` validation and the native POST still work. JS also swaps the focus select's native `required` for
+// aria-required="true" (restored by destroy()): a required select on its empty option was announced as invalid before
+// any interaction (review a11y-11).
 //
 // Signature (wired by main.js):
 //   import { initContact } from './ui/contact.js';
@@ -101,6 +103,16 @@ export function initContact({
   let inflight = null;
 
   form.noValidate = true;
+  // A required <select> whose selected option is empty matches :invalid from the start, and Chromium exposes that as
+  // invalid="true" before any interaction: screen readers said 'invalid entry' on first focus (review a11y-11). With
+  // JS the select drops native `required` (kept in the markup for the no-JS post) and states it as aria-required;
+  // fieldValid() still rejects the empty value, and showError() still marks it after a submit attempt.
+  const focusSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('f-focus'));
+  const unrequired = !!(focusSelect && focusSelect.required);
+  if (unrequired) {
+    focusSelect.required = false;
+    focusSelect.setAttribute('aria-required', 'true');
+  }
 
   const contact = () => {
     const s = store.get();
@@ -257,6 +269,10 @@ export function initContact({
 
   return {
     get sending() { return sending; },
-    destroy() { ac.abort(); if (inflight) inflight.abort(); },
+    destroy() {
+      ac.abort();
+      if (inflight) inflight.abort();
+      if (unrequired) { focusSelect.required = true; focusSelect.removeAttribute('aria-required'); }
+    },
   };
 }

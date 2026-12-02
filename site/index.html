@@ -9,7 +9,16 @@
 <meta name="theme-color" content="#0E2B23" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Anduril · Know the ground before you change it">
 <meta property="og:description" content="Digital transformation, CRM, data and custom software. Transformation, mapped.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Anduril">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Before launch (README, "Before launch"): these need the absolute production URL, so add them once the domain is
+     known: <link rel="canonical" href="https://<domain>/">, <meta property="og:url" content="https://<domain>/">,
+     <meta property="og:image" content="https://<domain>/og-image.png"> with og:image:width 1200, og:image:height 630
+     and og:image:alt (public/og-image.png is the hero at reference sky A). -->
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 <!-- Before any CSS: theme, plain map, js flag and the WebGL2 probe (spec 7.7, 5.3 step 1). -->
 <script>
@@ -81,6 +90,7 @@
 <link rel="stylesheet" href="/src/styles/layout.css">
 <link rel="stylesheet" href="/src/styles/components.css">
 <link rel="stylesheet" href="/src/styles/fallback.css">
+<link rel="stylesheet" href="/src/styles/print.css">
 
 <script type="module" src="/src/main.js"></script>
 </head>
@@ -155,6 +165,8 @@
     </button>
     <a class="btn btn-solid header-cta" href="#contact">Book a survey</a>
     <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+    <!-- JS off, narrow: the Menu button cannot open, so this link to the footer index stands in (fallback.css). -->
+    <a class="menu-link" href="#colophon">Index</a>
   </div>
 </header>
 
@@ -1065,30 +1077,32 @@
       <div class="sec-body">
         <p class="lede">A world championship, an entertainment company, an airline, a development bank and two Colombian services for workers and their families. Different terrain, the same method.</p>
 
+        <!-- Each caption's middot is bound to the word before it (&nbsp;), so a caption that wraps in a two-column grid
+             (600-700 px) breaks after the dot, never before it. -->
         <ul class="logo-grid">
           <li class="logo-cell">
-            <img class="logo logo--fifa" src="clients/fifa-world-cup-26-white.svg" alt="FIFA World Cup 26" width="343" height="524" decoding="async">
-            <p class="mono-label logo-caption">Sport · Canada, Mexico, USA</p>
+            <img class="logo logo--fifa" src="clients/fifa-world-cup-26-white.svg" alt="FIFA World Cup 26" width="343" height="524" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Sport&nbsp;· Canada, Mexico, USA</p>
           </li>
           <li class="logo-cell">
-            <img class="logo logo--disney" src="clients/disney-white.svg" alt="Disney" width="692" height="286" decoding="async">
-            <p class="mono-label logo-caption">Entertainment · Worldwide</p>
+            <img class="logo logo--disney" src="clients/disney-white.svg" alt="Disney" width="692" height="286" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Entertainment&nbsp;· Worldwide</p>
           </li>
           <li class="logo-cell">
-            <img class="logo logo--aeromexico" src="clients/aeromexico-white.svg" alt="Aeroméxico" width="640" height="105" decoding="async">
-            <p class="mono-label logo-caption">Airline · Mexico</p>
+            <img class="logo logo--aeromexico" src="clients/aeromexico-white.svg" alt="Aeroméxico" width="640" height="105" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Airline&nbsp;· Mexico</p>
           </li>
           <li class="logo-cell">
-            <img class="logo logo--idb" src="clients/idb-white.svg" alt="IDB Group" width="216" height="44" decoding="async">
-            <p class="mono-label logo-caption">Development bank · The Americas</p>
+            <img class="logo logo--idb" src="clients/idb-white.svg" alt="IDB Group" width="216" height="44" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Development bank&nbsp;· The Americas</p>
           </li>
           <li class="logo-cell">
-            <img class="logo logo--colsubsidio" src="clients/colsubsidio-white.svg" alt="Colsubsidio" width="181" height="36" decoding="async">
-            <p class="mono-label logo-caption">Family compensation fund · Colombia</p>
+            <img class="logo logo--colsubsidio" src="clients/colsubsidio-white.svg" alt="Colsubsidio" width="181" height="36" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Family compensation fund&nbsp;· Colombia</p>
           </li>
           <li class="logo-cell">
-            <img class="logo logo--spe" src="clients/servicio-publico-de-empleo-white.svg" alt="Servicio Público de Empleo" width="1015" height="715" decoding="async">
-            <p class="mono-label logo-caption">Public employment service · Colombia</p>
+            <img class="logo logo--spe" src="clients/servicio-publico-de-empleo-white.svg" alt="Servicio Público de Empleo" width="1015" height="715" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Public employment service&nbsp;· Colombia</p>
           </li>
         </ul>
 
@@ -1123,43 +1137,43 @@
           </header>
           <p class="survey-client">Mid-market distributor, CRM + ERP + BI, 84 users</p>
           <ol class="survey-rows">
-            <li class="survey-row" data-dim="0" tabindex="0">
+            <li class="survey-row" data-dim="0" tabindex="0" aria-labelledby="dim-name-0 dim-value-0">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-dot"/></svg>
               <span class="survey-name" id="dim-name-0">Data quality</span>
               <span class="survey-bar" style="--v: 41" aria-hidden="true"><span class="survey-bar-fill"></span></span>
-              <data class="survey-value" value="41">41</data>
+              <data class="survey-value" id="dim-value-0" value="41">41</data>
               <input id="survey-range-0" class="survey-range range" type="range" min="0" max="100" step="1" value="41" aria-labelledby="dim-name-0">
               <output class="survey-output" for="survey-range-0" aria-live="off">41</output>
             </li>
-            <li class="survey-row" data-dim="1" tabindex="0">
+            <li class="survey-row" data-dim="1" tabindex="0" aria-labelledby="dim-name-1 dim-value-1">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-ring"/></svg>
               <span class="survey-name" id="dim-name-1">Integration health</span>
               <span class="survey-bar" style="--v: 33" aria-hidden="true"><span class="survey-bar-fill"></span></span>
-              <data class="survey-value" value="33">33</data>
+              <data class="survey-value" id="dim-value-1" value="33">33</data>
               <input id="survey-range-1" class="survey-range range" type="range" min="0" max="100" step="1" value="33" aria-labelledby="dim-name-1">
               <output class="survey-output" for="survey-range-1" aria-live="off">33</output>
             </li>
-            <li class="survey-row" data-dim="2" tabindex="0">
+            <li class="survey-row" data-dim="2" tabindex="0" aria-labelledby="dim-name-2 dim-value-2">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-square"/></svg>
               <span class="survey-name" id="dim-name-2">Security &amp; access</span>
               <span class="survey-bar" style="--v: 68" aria-hidden="true"><span class="survey-bar-fill"></span></span>
-              <data class="survey-value" value="68">68</data>
+              <data class="survey-value" id="dim-value-2" value="68">68</data>
               <input id="survey-range-2" class="survey-range range" type="range" min="0" max="100" step="1" value="68" aria-labelledby="dim-name-2">
               <output class="survey-output" for="survey-range-2" aria-live="off">68</output>
             </li>
-            <li class="survey-row" data-dim="3" tabindex="0">
+            <li class="survey-row" data-dim="3" tabindex="0" aria-labelledby="dim-name-3 dim-value-3">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-tri"/></svg>
               <span class="survey-name" id="dim-name-3">Adoption</span>
               <span class="survey-bar" style="--v: 52" aria-hidden="true"><span class="survey-bar-fill"></span></span>
-              <data class="survey-value" value="52">52</data>
+              <data class="survey-value" id="dim-value-3" value="52">52</data>
               <input id="survey-range-3" class="survey-range range" type="range" min="0" max="100" step="1" value="52" aria-labelledby="dim-name-3">
               <output class="survey-output" for="survey-range-3" aria-live="off">52</output>
             </li>
-            <li class="survey-row" data-dim="4" tabindex="0">
+            <li class="survey-row" data-dim="4" tabindex="0" aria-labelledby="dim-name-4 dim-value-4">
               <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-x"/></svg>
               <span class="survey-name" id="dim-name-4">Reporting trust</span>
               <span class="survey-bar" style="--v: 27" aria-hidden="true"><span class="survey-bar-fill"></span></span>
-              <data class="survey-value" value="27">27</data>
+              <data class="survey-value" id="dim-value-4" value="27">27</data>
               <input id="survey-range-4" class="survey-range range" type="range" min="0" max="100" step="1" value="27" aria-labelledby="dim-name-4">
               <output class="survey-output" for="survey-range-4" aria-live="off">27</output>
             </li>

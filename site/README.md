@@ -36,15 +36,16 @@ The build is a plain static folder (`site/dist`, relative paths) that runs on an
 
 ## Before launch
 
-These are all in `src/config.js` and `index.html`:
+These are all in `src/config.js`, `index.html` and `privacy.html`:
 
 | What | Where | Now |
 |---|---|---|
-| Public email | `EMAIL` in `src/config.js`, the `mailto:` link and the address in sheet 09 of `index.html` | `hello@your-domain.com` (placeholder) |
+| Public email | `EMAIL` in `src/config.js`, the `mailto:` link and the address in sheet 09 of `index.html`, and the questions line of `privacy.html` | `hello@your-domain.com` (placeholder) |
 | Form endpoint | `FORM_ENDPOINT` in `src/config.js` | `/` (Netlify Forms) |
 | Studio sky | `STUDIO` in `src/config.js`, e.g. `{ latDeg: 4.711, lonDeg: -74.0721, place: 'Bogotá' }` | `null` (the "Studio sky" button stays hidden) |
-| Canonical URL, Open Graph image | `<head>` of `index.html` and `privacy.html` | not set (add `<link rel="canonical">` and `og:image` once the domain is known) |
-| LinkedIn | footer link in `index.html` | `https://www.linkedin.com/` (replace with the company page) |
+| Canonical URL, `og:url`, Open Graph image | `<head>` of `index.html` (a comment there lists the tags) and `<link rel="canonical">` in `privacy.html` | not set: they need the absolute production URL. The image is ready: `public/og-image.png`, 1200 × 630 (the hero at reference sky A) |
+| LinkedIn | footer link in `index.html` (the Index list in the colophon) | `https://www.linkedin.com/` (placeholder: replace with the company page) |
+| Field-notes disclaimer | the note under the case sheets in sheet 05 of `index.html` | "Illustrative examples for the preview. Replace with your own anonymised projects before publishing." (replace the three case sheets, then remove the note) |
 
 The sky starts from a place guessed from the browser's time zone, never from the visitor's location. "Use my location"
 asks only on click, and the position never leaves the browser.
@@ -60,7 +61,7 @@ src/world/                 Three.js: sky, Milky Way, stars, constellation figure
                            the compass instrument, markers, projected labels; one shared GLSL chunk
 src/ui/                    theme, header and readout, sky controls, star tags, tabs, survey, rose drag, contact form,
                            Plain map switch and the 2D planisphere fallback
-src/styles/                tokens (day/night via @property), base, layout, components, fallbacks
+src/styles/                tokens (day/night via @property), base, layout, components, fallbacks, print
 src/data/sky-data.js       generated star catalogue (do not edit; see tools/make_sky_data.py)
 docs/design-spec.md        the full design and build spec
 dev.html                   3D harness: mount any module set at any station, theme, time or place (dev only)
