@@ -25,11 +25,12 @@
 // box overlaps one placed before it, one of the two moves up so its foot sits 2 px above the other's head (below it
 // instead when that would leave the viewport): the new label, unless its rule (the edge at its anchor) runs through the
 // other label's box while the other's rule does not run through its own; then the earlier label moves and the new one
-// keeps its place. A moved label's rule keeps running to its anchor as a leader below (or above) its box: the class
-// has-leader (plus is-leader-up) and the custom property --leader (CSS px), drawn by components.css. Choosing the label
-// whose leader stays clear means no leader crosses the label it cleared. This happens where the bezel is small, e.g.
-// 04's waypoint labels on a landscape phone, where 03 FORGE's anchor lies under 02 CHART (round 2: the stacked label's
-// rule no longer reached its waypoint). Centred labels (align x 0.5) have no rule at their anchor and get no leader.
+// keeps its place (unless the earlier label would then overlap a third one). A moved label's rule keeps running to its
+// anchor as a leader below (or above) its box: the class has-leader (plus is-leader-up) and the custom property --leader
+// (CSS px), drawn by components.css beneath the other labels. Choosing the label whose leader stays clear means no
+// leader crosses the label it cleared. This happens where the bezel is small, e.g. 04's waypoint labels on a landscape
+// phone, where 03 FORGE's anchor lies under 02 CHART (round 2: the stacked label's rule no longer reached its
+// waypoint). Centred labels (align x 0.5) have no rule at their anchor and get no leader.
 // Calm rects (final regression pass): a spec with calmHide: true is hidden while its estimated box overlaps one of the
 // FrameState's calm rects (f.calm, viewport CSS px). The cardinal E uses it: on medium widths under about 860 px it
 // otherwise lands on the end of the hero's sky note, and on landscape phones between the hero's buttons.
@@ -212,20 +213,21 @@ export function createLabels(ctx, el) {
   }
 
   /**
-   * Clear candidate k of the shown candidates placed before it. Normally k moves; when k's rule runs through the other
-   * label and the other's rule does not run through k, the other moves instead (then clear of every placed label,
-   * k included), so no leader crosses the label it cleared.
+   * Clear candidate k of the shown candidates placed before it. Normally k moves. When k's rule runs through the other
+   * label j and j's rule does not run through k, j moves instead, so neither leader crosses the other label; unless j
+   * would then overlap a third label, in which case j stays and k moves after all.
    */
   function unstack(k) {
     for (let t = 0; t < STACK_TRIES; t++) {
       const j = hitOf(k, k - 1);
       if (j < 0) return;
       if (ruleCrosses(k, j) && !ruleCrosses(j, k)) {
+        const y = plY[j], top = boxT[j];
         lift(j, k);
-        for (let u = 0; u < STACK_TRIES; u++) { const i = hitOf(j, k); if (i < 0) break; lift(j, i); }
-      } else {
-        lift(k, j);
+        if (hitOf(j, k) < 0) continue;
+        plY[j] = y; boxT[j] = top;
       }
+      lift(k, j);
     }
   }
 

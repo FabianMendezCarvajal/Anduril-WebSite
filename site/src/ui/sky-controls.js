@@ -43,6 +43,11 @@
 //   an element outside (WCAG 2.4.11: it would hide the focused control), and on a tap outside it (a tap on the sky, or a
 //   press anywhere but the panel, the sky and the header). When it closes with focus inside, focus returns to its
 //   summary without scrolling. Page scroll is never locked.
+// - As the hero scrolls out, the panel at its foot slides under the header: once its top is within TUCK_PX of the
+//   header's foot (or of the readout tab below it on medium), the panel gets .is-tucked (an IntersectionObserver, the
+//   line re-measured on resize) and CSS fades it out, so it never peeks out sliced below the header (review: station
+//   01b at 1440 × 900). Opacity only: it stays in the tab order and the accessibility tree, and shows while it holds
+//   focus. The 2D fallback, where the panel sits in the page flow, ignores the class.
 //
 // Signature (wired by main.js):
 //   import { initSkyControls, computeNamedStars } from './ui/sky-controls.js';
@@ -65,6 +70,7 @@ const DRAG_HOURS_PER_PX = 2 / 60;     // 1 px = 2 min
 const CLAIM_PX = 8;
 const ANNOUNCE_MS = 450;
 const SHEET_CLOSE_VH = 0.3;           // a bottom sheet closes after the page scrolled this much (× innerHeight)
+const TUCK_PX = 8;                    // the panel tucks away once its top is this close to the header's foot
 /** The bottom-sheet layout (components.css, the narrow media query). */
 const SHEET_MQ = '(max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), '
   + '(max-width: 1199.98px) and (max-height: 499.98px)';
@@ -433,6 +439,35 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
     if (changed.indexOf('layout') >= 0 && panel.open) measureSoon();
   }) : null;
 
+  // --- the panel tucks away as the hero leaves ----------------------------------------------------------------------------
+  // The panel sits at the hero's foot, so as the hero scrolls out it slides under the header (at 1440 × 900 its lower
+  // half peeked out below the header at station 01b). An IntersectionObserver whose root stops TUCK_PX below the
+  // header's foot (or below the readout tab that hangs from it on medium) marks it .is-tucked while its top is above
+  // that line, and CSS fades it out; it returns once it is whole below the line. The line is re-measured on resize.
+  let tuckIo = null, tuckLine = -1, tuckRaf = 0;
+  function measureTuck() {
+    tuckRaf = 0;
+    if (!panel || destroyed || typeof IntersectionObserver !== 'function') return;
+    const header = document.querySelector('.site-header'), readout = $('readout');
+    let line = header ? header.getBoundingClientRect().bottom : 0;
+    if (readout && readout.offsetParent) line = Math.max(line, readout.getBoundingClientRect().bottom);
+    line = Math.round(line) + TUCK_PX;
+    if (tuckIo && line === tuckLine) return;
+    tuckLine = line;
+    if (tuckIo) tuckIo.disconnect();
+    tuckIo = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const under = e.intersectionRatio < 1 && !!e.rootBounds && e.boundingClientRect.top < e.rootBounds.top;
+        panel.classList.toggle('is-tucked', under);
+      }
+    }, { rootMargin: `-${line}px 0px 0px 0px`, threshold: [0, 1] });
+    tuckIo.observe(panel);
+  }
+  if (panel) {
+    measureTuck();
+    window.addEventListener('resize', () => { if (!tuckRaf) tuckRaf = requestAnimationFrame(measureTuck); }, { passive: true, signal: ac.signal });
+  }
+
   // --- drag to turn the sky -----------------------------------------------------------------------------------------------
   function bindDrag(el) {
     if (!el) return;
@@ -490,6 +525,9 @@ export function initSkyControls({ store, observer, getVisibleStars = null, studi
       clearTimeout(annTimer);
       cancelAnimationFrame(annRaf);
       cancelAnimationFrame(measureRaf);
+      cancelAnimationFrame(tuckRaf);
+      if (tuckIo) tuckIo.disconnect();
+      if (panel) panel.classList.remove('is-tucked');
       if (offLayout) offLayout();
       if (html.classList.contains('sky-open')) { html.classList.remove('sky-open'); if (typeof onLayoutChange === 'function') onLayoutChange(); }
       if (store && store.get().skyPanelOpen) store.set({ skyPanelOpen: false, skyPanelSx: 0, skyPanelTop: 0 });

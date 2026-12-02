@@ -87,20 +87,26 @@
    The sheet frame: neatline inset 12 px, survey ticks outside it,
    coordinates and clock on the bottom edge.
    -------------------------------------------------------------------------- */
-/* The top mat: opaque paper from the viewport's top edge down to the header and the frame (--header-top), so scrolled
-   copy never shows sliced in the band above them (review art-09, int-13). It lies under the sheet frame (z 19), whose
-   top tick ruler stays drawn on it, and above main. In the narrow layout --frame is 0, so it is only the safe-area
-   inset above the header (0 on most screens). */
+/* The mats: opaque paper in the sheet's top and bottom margins, so scrolled copy never shows sliced there and the
+   frame's chrome never draws over it (review art-09, int-13). The top mat runs from the viewport's top edge down to
+   the header and the frame (--header-top). The bottom mat is the sheet's foot margin, the paper margin of a printed
+   survey sheet (--frame-foot, tokens.css): from the viewport's bottom edge up past the bottom tick ruler and the two
+   chips on the neatline, so copy scrolls under it as it does under the header, and the 3D shows above it. Both lie
+   under the sheet frame (z 19), whose tick rulers and chips stay drawn on them, and above main. They are painted in
+   --paper, so they follow the theme's paper transition; on the pine 06 panel and the footer they are paper too, as
+   the header is. One fixed element paints both strips, so the compositor never sees an opaque full-width box over
+   the canvas (headless Chromium culled a mirrored band at the canvas's other edge under one: see the narrow header).
+   In the narrow layout --frame and --frame-foot are 0, so only the safe-area inset above the header remains (0 on
+   most screens). */
 body::before {
   content: "";
   position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: var(--header-top);
+  inset: 0;
   z-index: calc(var(--z-frame) - 1);
   pointer-events: none;
-  background: var(--paper);
+  background:
+    linear-gradient(var(--paper), var(--paper)) 0 0 / 100% var(--header-top) no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 0 100% / 100% var(--frame-foot) no-repeat;
 }
 
 .sheet-frame {
@@ -474,6 +480,7 @@ main {
 @media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
   :root {
     --frame: 0px;
+    --frame-foot: 0px;
     --margin: 16px;
     --header-h: 60px;
     --anchor-offset: 72px;
@@ -481,9 +488,15 @@ main {
 
   .sheet-frame { display: none; }
 
+  /* The paper stops at the padding box, where the bottom rule takes over: it looks the same, but the header is no longer
+     a full-width box with an opaque background over the canvas. Under one, Chromium's compositor (seen in headless
+     captures) left a header-high band at the canvas's foot undrawn, so the poster showed through there, inside the
+     pine panels and the plates (06, 09, 02 and 07 by day). 99.5 % paper also cured it but let the copy behind the
+     header through as a one-level ghost. Wide and medium are not affected: their header is inset by the frame. */
   .site-header {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline: var(--margin);
+    background-clip: padding-box;
   }
 
   .sheet-inner { grid-template-columns: minmax(0, 1fr); }

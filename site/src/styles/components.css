@@ -412,6 +412,15 @@
 }
 
 /* The sky panel: a <details> that opens upward as an opaque vellum card. */
+/* Tucked (ui/sky-controls.js .is-tucked): when the hero scrolls out and the panel at its foot reaches the header, it
+   fades out instead of peeking out sliced below the header (review: station 01b at 1440 × 900). Opacity only, so it
+   stays in the tab order and the accessibility tree; focus shows it again (and scrolls it clear of the header). The
+   2D fallback keeps its panel in the page flow and ignores the class. */
+.sky-panel { transition: opacity .3s var(--ease); }
+:root:not(.no-webgl):not(.plain-map):not(.no-js) .sky-panel.is-tucked:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
 .sky-summary {
   display: inline-flex;
   align-items: center;
@@ -1684,7 +1693,10 @@
 .world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
 .world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
 /* A label moved clear of another (world/labels.js adds .has-leader and --leader) keeps its rule running to its anchor:
-   a leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. */
+   a leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. Such labels
+   paint beneath the others (the slips never overlap), so a leader that must pass a slip on a very small bezel goes
+   under it. */
+.world-label.has-leader { z-index: -1; }
 .world-label.has-leader::before {
   content: "";
   position: absolute;
@@ -1929,4 +1941,11 @@
   .plain-switch[aria-pressed="true"] .plain-switch-track { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .plain-switch[aria-pressed="true"] .plain-switch-track::after { background: HighlightText; }
   .survey-bar-fill { forced-color-adjust: none; background: CanvasText; }
+  /* The paper mats (layout.css body::before) are gradient strips, which forced colours drop: draw them in Canvas. */
+  body::before {
+    forced-color-adjust: none;
+    background:
+      linear-gradient(Canvas, Canvas) 0 0 / 100% var(--header-top) no-repeat,
+      linear-gradient(Canvas, Canvas) 0 100% / 100% var(--frame-foot) no-repeat;
+  }
 }

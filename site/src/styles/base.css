@@ -63,6 +63,10 @@ button:disabled { cursor: default; }
    bearing links under the header). :where() keeps zero specificity, so every [id] anchor target keeps its 88 / 72 px;
    scroll-padding-top on the root would be added to those margins by Lenis and by native anchor jumps. */
 :where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-top: calc(var(--anchor-offset) + 8px); }
+/* On wide and medium they also clear the bottom mat (layout.css body::before): a field tabbed to at the foot of the
+   window scrolls up until it and its focus ring sit above the paper margin, 8 px of air included. --frame-foot is 0 in
+   the narrow layout, so nothing changes there. */
+:where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 8px)); }
 
 /* ---- Typography ---- */
 h1, h2, h3, h4 {

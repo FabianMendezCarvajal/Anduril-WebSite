@@ -79,7 +79,8 @@ or 5.2), the Milky Way's day stipple (off on the low tier, which keeps the night
 
 - **No WebGL, or a lost context that will not come back:** the hero shows a 2D planisphere of the same sky, and every
   sheet keeps its layout and copy.
-- **Plain map:** the footer switch turns the 3D sky off and remembers the choice (`localStorage`) until it is switched back.
+- **Plain map:** the footer switch turns the 3D sky off, releasing every GPU resource it held, and remembers the choice
+  (`localStorage`) until it is switched back.
 - **Reduced motion:** no camera flights, no intro and no smooth scrolling. Sheets switch with a short fade, and gestures
   show their end state.
 - **No JavaScript:** every route panel is shown and the form posts natively.

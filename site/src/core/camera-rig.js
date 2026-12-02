@@ -172,9 +172,11 @@ const MEDIUM_KEEP_SX = new Set(['07', '09']);
 // the side) and its near E kite reached about 45 px into the pine contact panel. × 1.9 fits the width with about
 // 20 px to spare at 320 × 640. Vertically the rose then spans from the horizon at sy - 0.173 to the near tip at
 // sy + 0.276 of the canvas height, and the plate (52svh) starts a fixed number of px below the viewport top, so sy
-// follows the height: the rose is centred in a plate whose top sits NARROW_09_PLATE_TOP px down. That is between the
-// anchor landing (--anchor-offset, 72 px: the CTAs and the menu) and the acceptance hold (0.2 vh, 133 px on a
-// 390 × 664 phone, where the whole rose and the horizon are inside the plate).
+// follows the height: the rose is centred in a plate whose top sits NARROW_09_PLATE_TOP px down (where clamped, at
+// (sy - 0.21) of the height). The #contact anchor lands its plate exactly there (styles/layout.css: scroll-margin-top
+// max(72px, clamp(11lvh, 128px, 21lvh)); the 72 px anchor offset left the near tip about 30 px inside the opaque pine
+// panel), and the acceptance hold (0.2 vh, 133 px on a 390 × 664 phone) is a few px lower: in both the whole rose and
+// the horizon are inside the plate. Keep the two in step.
 const NARROW_09_SCALE = 1.9;
 const NARROW_09_PLATE_TOP = 128;
 const NARROW_09_KEY = '09';
