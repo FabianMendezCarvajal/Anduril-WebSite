@@ -1,0 +1,293 @@
+/* ==========================================================================
+   fallback.css: the page without the 3D world (spec 5.5).
+
+   html.no-webgl   no WebGL2, a major performance caveat, or two context losses
+   html.plain-map  the footer switch, or ?plain in the URL
+   html.no-js      JavaScript off (the head script never ran)
+   html.world-lost a context loss in progress: canvas hidden, figures shown
+
+   The first three share one treatment: no canvas, opaque paper, every
+   section printed as its own survey sheet (neatline, ticks, coordinates),
+   and the 2D figures in the hero (planisphere), 07 (ring sets), 08 (rose)
+   and the footer window (rose).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   The world is gone: hide every layer that belongs to it.
+   -------------------------------------------------------------------------- */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) #world,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .world-poster,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .world-labels,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .sky-drag,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .rose-handle { display: none; }
+/* The hero's drag hint belongs to the 3D sky (the planisphere's own drag needs no cue). During a context loss the 3D
+   hero keeps its layout, so the hint only turns invisible there. */
+:root:is(.no-webgl, .plain-map, .no-js) .sky-hint { display: none; }
+:root.world-lost .sky-hint { visibility: hidden; }
+
+/* --------------------------------------------------------------------------
+   Every section is a printed sheet.
+   -------------------------------------------------------------------------- */
+:root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero) {
+  min-height: 0;
+  padding-block: clamp(96px, 11vw, 160px) clamp(88px, 10vw, 144px);
+}
+/* Neatline across the frame with survey ticks hanging from it. */
+:root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--frame);
+  right: var(--frame);
+  height: 12px;
+  pointer-events: none;
+  border-top: 1px solid var(--rule);
+  background:
+    repeating-linear-gradient(90deg, var(--label) 0 1px, transparent 1px calc(var(--tick) * 5)) calc(var(--tick) - 1px) 0 / 100% 10px no-repeat,
+    repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px var(--tick)) calc(var(--tick) - 1px) 0 / 100% 6px no-repeat;
+}
+/* Corner coordinates: the sheet number and name, set on the neatline. */
+:root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero)::after {
+  content: "Sheet " attr(data-sheet) " \00b7" " " attr(data-sheet-name);
+  position: absolute;
+  top: 22px;
+  left: calc(var(--frame) + 28px);
+  pointer-events: none;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+:root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto::after { content: "Sheet 01 \00b7" " The note on the name"; }
+:root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto { padding-block: clamp(96px, 10vw, 144px); }
+
+/* Pine panels are fully opaque on paper (also when the WebGL context is lost: without the scene's local night the
+   94 % pine showed the paper through, around the opaque edge shadows of layout.css and components.css). The edge
+   shadows go too: they carry the colour of the translucent pine over local night, one to three levels off the opaque
+   pine, so they framed 09 as a lighter rectangle and banded the top and bottom of 06 (round 3). */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .sheet--pine,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .contact-panel { background: var(--pine); box-shadow: none; }
+:root:is(.no-webgl, .plain-map, .no-js) .sheet--pine::before { border-top-color: var(--pine-rule); }
+
+/* The footer's middle band is opaque pine-deep, the SVG rose always shown. */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .footer-band--mark { background: var(--pine-deep); }
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .rose-window-mark { opacity: 1; }
+
+/* --------------------------------------------------------------------------
+   Sheet 01: the planisphere (drawn by ui/fallback-sky.js into #sky-fallback)
+   -------------------------------------------------------------------------- */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .hero-sky {
+  display: block;
+  container-type: inline-size;
+  grid-column: 7 / -1;
+  grid-row: 1 / -1;
+  align-self: start;
+  margin-top: calc(-1 * clamp(36px, 7vh, 84px));
+}
+.planisphere {
+  position: relative;
+  width: min(560px, 100cqi);
+  aspect-ratio: 1;
+  margin-left: auto;
+}
+.plan-form {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plan-form circle,
+.plan-form path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.plan-alt { stroke-dasharray: 2 5; opacity: .35; }
+.plan-cross { opacity: .2; }
+.plan-horizon { opacity: .75; }
+.plan-ring { opacity: .45; }
+.plan-tick { opacity: .5; }
+.plan-tick--45 { opacity: .7; }
+.plan-tick--90 { stroke-width: 1.75 !important; opacity: .85; }
+.plan-dirs text {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .1em;
+  fill: var(--label);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.plan-dirs .plan-west { fill: var(--gilt-text); }
+/* The canvas fills the horizon circle: 480 of the form's 560 units. */
+.sky-fallback {
+  position: absolute;
+  left: 7.142857%;
+  top: 7.142857%;
+  width: 85.714286%;
+  height: 85.714286%;
+  border-radius: 50%;
+}
+.hero-figure-frame { display: none; }
+
+/* --------------------------------------------------------------------------
+   07 and 08: the ring sets and the rose, in columns 7-12
+   -------------------------------------------------------------------------- */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .survey-figure,
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .about-figure {
+  display: block;
+  grid-column: 7 / -1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  position: sticky;
+  top: calc(var(--header-top) + var(--header-h) + 56px);
+  margin-top: 8px;
+}
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .survey-figure { padding-left: clamp(0px, 3vw, 40px); }
+/* The copy keeps columns 1-6 so the figure can share its rows. */
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) :is(.sheet--survey, .sheet--about) .sheet-inner { grid-template-rows: auto 1fr; }
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) :is(.sheet--survey, .sheet--about) .sec-body { grid-column: 1 / 7; grid-row: 2; }
+:root:is(.no-webgl, .plain-map, .no-js, .world-lost) .about-figure {
+  justify-self: center;
+  width: min(100%, 520px);
+}
+
+/* --------------------------------------------------------------------------
+   Wide sheets use the whole grid when there is no scene on the right:
+   the heading holds columns 1-5, the copy runs in columns 7-12.
+   -------------------------------------------------------------------------- */
+/* (A window under 500 px tall and under 1200 wide is narrow, layout.css, so it takes the stacked rules below.) */
+@media (min-width: 1024px) and (min-aspect-ratio: 1/1) and (min-height: 500px), (min-width: 1200px) and (min-aspect-ratio: 1/1) {
+  :root:is(.no-webgl, .plain-map, .no-js) :is(.sheet--terrain, .sheet--routes, .sheet--method) .sheet-inner > .sec-head {
+    grid-column: 1 / 6;
+    grid-row: 1;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--header-top) + var(--header-h) + 48px);
+  }
+  :root:is(.no-webgl, .plain-map, .no-js) :is(.sheet--terrain, .sheet--routes, .sheet--method) .sec-body {
+    grid-column: 7 / -1;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 0;
+  }
+  :root:is(.no-webgl, .plain-map, .no-js) :is(.sheet--terrain, .sheet--routes, .sheet--method) .sec-body > .lede:first-child { margin-top: 24px; }
+  :root:is(.no-webgl, .plain-map, .no-js) :is(.sheet--terrain, .sheet--routes, .sheet--method) .sec-body > * { grid-column: 1 / -1; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--method .sec-head h2 { max-width: 11ch; }
+
+  /* The hero copy keeps columns 1-6 beside the planisphere. */
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .hero-copy { grid-column: 1 / 7; }
+
+  /* The numbers line up with the three case sheets below them. */
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--notes .numbers { grid-column: 1 / -1; }
+
+  /* The manifesto takes the centre of the sheet. */
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto .manifesto-text { grid-column: 2 / 10; font-size: clamp(30px, 3.2vw, 46px); max-width: 30ch; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto .name-note { grid-column: 2 / 8; }
+
+  /* 09: the pine panel spans the sheet, details on the left, the form on the right. */
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--contact .contact-panel {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    column-gap: clamp(40px, 6vw, 96px);
+    align-items: start;
+  }
+}
+
+/* Medium widths below 1024: the figures follow the copy instead of sitting beside it. */
+@media (max-width: 1023.98px), (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .survey-figure,
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .about-figure {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    position: static;
+    justify-self: start;
+    width: min(100%, 560px);
+    margin-top: 56px;
+    padding-left: 0;
+  }
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) :is(.sheet--survey, .sheet--about) .sec-body { grid-column: 1 / -1; grid-row: auto; }
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .hero-sky {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-self: stretch;
+    margin-top: 48px;
+  }
+  :root:is(.no-webgl, .plain-map, .no-js, .world-lost) .planisphere { margin-inline: auto; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--hero { min-height: 0; }
+  :root:is(.no-webgl, .plain-map, .no-js) .hero-inner { min-height: 0; padding-bottom: 56px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-note,
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { position: static; grid-column: 1 / -1; margin-top: 28px; }
+  /* The note follows the planisphere in the page flow: none of the 3D hero's placement (layout.css). */
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-note { grid-row: auto; align-self: auto; margin-bottom: 0; padding-top: 0; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { margin-top: 16px; justify-self: start; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel-body { left: 0; right: auto; }
+  /* In the page flow the panel scrolls under the header like the copy: it never tucks (components.css .is-tucked). */
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel.is-tucked { opacity: 1; pointer-events: auto; }
+}
+
+/* Narrow fallback: plates stay collapsed, sections get ordinary space. */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
+  :root:is(.no-webgl, .plain-map, .no-js) .plate { height: 0; visibility: hidden; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero) { padding-block: 72px 16px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--pine { padding-bottom: 64px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sec-body { padding-bottom: 40px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto { padding-block: 0; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet--manifesto .sheet-inner { padding-top: 72px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet.sheet--contact { padding-bottom: 0; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sheet:not(.sheet--hero)::after { top: 20px; left: var(--margin); }
+  :root:is(.no-webgl, .plain-map, .no-js) .hero-inner { display: flex; }
+  :root:is(.no-webgl, .plain-map, .no-js) .hero-sky { margin-top: 40px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .hero-inner > .hero-copy { margin-bottom: 0; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-note { margin-top: 32px; }
+  :root:is(.no-webgl, .plain-map, .no-js) .sky-panel { align-self: flex-start; }
+  /* JS off: the nav and the Menu button are gone, so the header links to the footer index instead (review resp-11). */
+  .no-js .menu-link { display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* --------------------------------------------------------------------------
+   JavaScript off: everything still reads; controls that need JS step aside.
+   -------------------------------------------------------------------------- */
+/* All six route panels show, stacked, without the tabs. */
+.no-js .route-panel[hidden] { display: grid !important; }
+.no-js .route-panel + .route-panel { margin-top: 64px; }
+.no-js .route-tabs { display: none; }
+
+/* The sky controls hide; a static rose sits inside the printed planisphere. */
+.no-js .sky-panel,
+.no-js .sky-fallback { display: none; }
+.no-js .hero-figure-frame {
+  display: block;
+  position: absolute;
+  inset: 28%;
+}
+/* Mirrored so the gilt point aims at the bezel's W (sky-chart convention: east on the left). */
+.no-js .hero-figure { width: 100%; height: 100%; transform: scaleX(-1); }
+.no-js .plan-grid { display: none; }
+
+/* The header readout and the frame's sheet and clock are written by ui/header.js: without JS they would stay frozen
+   at 'Sheet 01' and '--:--' (review resp-11). The readout keeps its grid track, so the header actions stay flush right. */
+.no-js .readout { visibility: hidden; }
+.no-js #frame-coords,
+.no-js #frame-clock { display: none; }
+
+/* Buttons that only work with JS. */
+.no-js #theme-toggle,
+.no-js #menu-toggle,
+.no-js #survey-try,
+.no-js #rose-turn,
+.no-js #plain-map,
+.no-js .legend-pause { display: none; }
+
+/* The marquee becomes a static, wrapped list. */
+.no-js .legend-track { animation: none; width: auto; }
+.no-js .legend-run { flex-wrap: wrap; justify-content: center; flex: 1 1 auto; padding: 8px 0; }
+.no-js .legend-run + .legend-run { display: none; }
+.no-js .legend-item { padding: 10px 20px; }
+.no-js .legend-viewport { -webkit-mask-image: none; mask-image: none; }
+
+/* Survey rows are not interactive without JS. */
+.no-js .survey-row { cursor: default; }

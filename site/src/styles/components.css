@@ -1,0 +1,2023 @@
+/* ==========================================================================
+   components.css: buttons, header parts, kicker and headings, the hero and
+   its sky panel, the legend strip, ledgers, route rows, tabs, leg cards,
+   numbers, cards, logo grid, survey card, rose note, principles, the form,
+   the footer, projected labels and star tags.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 14px 22px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  transition: background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease);
+}
+.btn-solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-solid:hover { background: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
+.btn-ruled:hover { background: var(--paper-2); }
+.btn .i-arrow {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: transform .35s var(--ease);
+}
+.btn:hover .i-arrow { transform: translate(2px, -2px); }
+
+/* Small mono chips (sky panel controls) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  transition: border-color .2s var(--ease), background-color .2s var(--ease);
+}
+.chip:hover { border-color: var(--ink-2); }
+.chip--ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chip--ink:hover { background: color-mix(in srgb, var(--ink) 84%, var(--paper)); }
+.chip .i-step { width: 13px; height: 13px; flex: none; }
+
+/* Mono link with an arrow ("See the route") */
+.link-arrow {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-top: 8px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--ink);
+}
+.link-arrow {
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 10px) / calc(100% - 22px) 1px no-repeat;
+}
+.link-arrow .i-arrow { width: 12px; height: 12px; transition: transform .35s var(--ease); }
+.link-arrow:hover .i-arrow { transform: translate(2px, -2px); }
+
+/* --------------------------------------------------------------------------
+   Header parts
+   -------------------------------------------------------------------------- */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.brand-rose { width: 30px; height: 30px; color: var(--ink); flex: none; }
+.brand-word {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 27px;
+  line-height: 1;
+  letter-spacing: -.01em;
+  font-variation-settings: "SOFT" 50, "WONK" 1;
+}
+
+.primary-nav ul {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: clamp(14px, 1.7vw, 26px);
+  list-style: none;
+}
+.primary-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  background: linear-gradient(var(--gilt-text), var(--gilt-text)) 0 calc(50% + .85em) / 0 1px no-repeat;
+  transition: background-size .3s var(--ease);
+}
+.primary-nav a:hover { background-size: 100% 1px; }
+
+.readout {
+  margin: 0;
+  padding: 7px 10px 6px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  /* Sized for the longest reading, 'SHEET 00 · 000.0° NW BY N' (25 characters of 1ch + the .12em tracking, plus 20 px
+     of padding and 2 px of border: 220 px at 11 px DM Mono), and set flush left: the box no longer resizes as the
+     compass names change length during a turn (172-220 px before, its left edge jumping 48 px beside the toggle;
+     review int-12), and the 'SHEET 0x · ddd.d°' prefix stays still. */
+  min-width: calc(25 * (1ch + .12em) + 22px);
+  text-align: left;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  transition: color .4s var(--ease);
+}
+/* At Sheet 09 (and Sheet 10) the readout turns gilt (ui/header.js adds .is-west). */
+.readout.is-west { color: var(--gilt-text); }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header-cta { min-height: 44px; padding: 12px 18px; }
+
+.theme-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  overflow: hidden;
+  transition: border-color .3s var(--ease);
+}
+.theme-toggle:hover { border-color: var(--ink-2); }
+.theme-icon {
+  grid-area: 1 / 1;
+  width: 19px;
+  height: 19px;
+  transition: opacity .6s var(--ease-io), transform .9s var(--ease);
+}
+.theme-icon--sun { color: var(--gilt-text); }
+.theme-icon--moon { opacity: 0; transform: translateY(14px) rotate(-40deg) scale(.6); }
+:root[data-theme="dark"] .theme-icon--sun { opacity: 0; transform: translateY(-14px) rotate(60deg) scale(.6); }
+:root[data-theme="dark"] .theme-icon--moon { opacity: 1; transform: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-icon--sun { opacity: 0; transform: translateY(-14px) rotate(60deg) scale(.6); }
+  :root:not([data-theme="light"]) .theme-icon--moon { opacity: 1; transform: none; }
+}
+
+/* .menu-link: the JS-off stand-in for the Menu button on narrow (an anchor to the footer index, fallback.css shows it;
+   review resp-11). Hidden everywhere else, so with JS the header is unchanged. */
+.menu-toggle,
+.menu-link {
+  display: none;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 8px 14px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+.menu-toggle[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.menu-link { text-decoration: none; }
+
+/* Menu overlay contents */
+.site-menu-list {
+  list-style: none;
+  align-self: center;
+  display: grid;
+  gap: 2px;
+}
+.site-menu-list a {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  min-height: 48px;
+  padding: 6px 0;
+  font-family: var(--f-display);
+  font-size: clamp(30px, 8.6vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variation-settings: var(--fv-roman);
+  text-decoration: none;
+  color: var(--ivory);
+  border-bottom: 1px solid var(--pine-rule);
+}
+.site-menu-no {
+  flex: none;
+  width: 2.4em;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  letter-spacing: .14em;
+  color: var(--ivory-2);
+}
+.site-menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.site-menu .btn-solid { background: var(--ivory); color: var(--pine); border-color: var(--ivory); }
+
+/* --------------------------------------------------------------------------
+   Kicker, section heads, ledes
+   -------------------------------------------------------------------------- */
+.kicker {
+  display: block;
+  font-family: var(--f-mono);
+  font-size: var(--fs-mono);
+  line-height: 1.6;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--label);
+  margin: 0 0 22px;
+}
+.kicker-no { color: var(--ink); }
+.sec-head .kicker { display: flex; flex-wrap: wrap; align-items: center; }
+.sec-head .kicker-no {
+  display: inline-flex;
+  align-items: center;
+}
+.sec-head .kicker-no::after {
+  content: "";
+  width: 34px;
+  height: 1px;
+  margin-inline: 14px;
+  background: var(--ink-2);
+}
+
+/* A ruled head: an ink hairline with survey ticks hanging from it. */
+.sec-head {
+  position: relative;
+  padding-top: 26px;
+  margin-bottom: clamp(32px, 3.6vw, 52px);
+}
+.sec-head::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  border-top: 1px solid var(--ink);
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1px 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px var(--tick)) var(--tick) 0 / 100% 5px no-repeat;
+}
+.sec-head h2 { max-width: 15ch; }
+
+.lede {
+  font-size: clamp(17px, 1.3vw, 19.5px);
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 50ch;
+}
+.lede--strong {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: clamp(22px, 1.9vw, 28px);
+  line-height: 1.3;
+  letter-spacing: -.01em;
+  font-variation-settings: var(--fv-roman);
+  color: var(--ink);
+  max-width: 32ch;
+}
+
+.note {
+  color: var(--label);
+  max-width: 70ch;
+}
+
+/* Registration corners on cards and panels: survey ticks at each corner. */
+.card {
+  position: relative;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  padding: clamp(22px, 2.2vw, 30px);
+}
+.card::before,
+.contact-panel::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  --c: var(--ink-2);
+  --l: 10px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 1px var(--l) no-repeat;
+}
+
+/* Legend symbols */
+.sym { width: 14px; height: 14px; flex: none; color: var(--ink); }
+
+/* The italic turn of phrase outside headings */
+.manifesto-text em,
+.sky-note em,
+.lede em {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 400;
+  font-variation-settings: var(--fv-italic);
+  color: var(--gilt-text);
+}
+
+/* --------------------------------------------------------------------------
+   Sheet 01 · Hero
+   -------------------------------------------------------------------------- */
+.hero-copy .kicker { margin-bottom: clamp(22px, 3.4vh, 34px); }
+.hero-copy h1 { max-width: 11.5ch; }
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(30px, 5vh, 52px);
+}
+
+.sky-note {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.sky-note em {
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The drag cue for "Turn the sky" (review art-11): a DM Mono slip like the projected labels, so it reads over the
+   stars and lines without a calm rect (which would quiet the horizon around it). Placed by layout.css: on the right,
+   level with the note on wide and medium; in the open sky band under the buttons on narrow. It never takes a press, so
+   a drag that starts on it still turns the sky. It fades out once the sky has been turned in this session
+   (html.sky-hint-used, ui/sky-controls.js and the head script) and while the panel is open. */
+.sky-hint {
+  margin: 0;
+  padding: 3px 8px;
+  font-family: var(--f-mono);
+  font-size: var(--fs-mono-s);
+  line-height: 1.4;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--label);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity .3s var(--ease), visibility 0s;
+}
+:root.sky-hint-used .sky-hint,
+.hero-inner:has(.sky-panel[open]) > .sky-hint {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s var(--ease), visibility 0s linear .3s;
+}
+
+/* The sky panel: a <details> that opens upward as an opaque vellum card. */
+/* Tucked (ui/sky-controls.js .is-tucked): when the hero scrolls out and the panel at its foot reaches the header, it
+   fades out instead of peeking out sliced below the header (review: station 01b at 1440 × 900). Opacity only, so it
+   stays in the tab order and the accessibility tree; keyboard focus inside it (:focus-visible) shows it again (and
+   scrolls it clear of the header). A mouse click or a tap leaves focus on the summary or a chip without
+   :focus-visible, so a panel used with the pointer still tucks (round 2). This holds in the 2D fallbacks too wherever
+   the panel stays at the hero's foot (wide); where fallback.css puts it in the page flow (medium and narrow), it
+   scrolls under the header like the copy and ignores the class. */
+.sky-panel { transition: opacity .3s var(--ease); }
+.sky-panel.is-tucked:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.sky-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 16px 10px 12px;
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--label);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  user-select: none;
+  transition: border-color .2s var(--ease);
+}
+.sky-summary::-webkit-details-marker { display: none; }
+.sky-summary:hover { border-color: var(--ink-2); }
+.sky-summary b { font-weight: 500; color: var(--ink); }
+.sky-summary-label::after { content: " ·"; }
+.sky-summary-icon { width: 20px; height: 20px; color: var(--ink); }
+.sky-summary-narrow { display: none; color: var(--ink); }
+.sky-summary-caret {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-left: 1px solid var(--ink);
+  border-top: 1px solid var(--ink);
+  transform: translateY(2px) rotate(45deg);
+  transition: transform .3s var(--ease);
+}
+.sky-panel[open] .sky-summary-caret { transform: translateY(-2px) rotate(225deg); }
+
+.sky-panel-body {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(388px, calc(100vw - 2 * var(--margin)));
+  max-height: calc(100vh - var(--header-h) - 160px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 18px;
+  padding: 20px 22px 22px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+}
+.sky-caption {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sky-time-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.sky-offset {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  letter-spacing: .08em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sky-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sky-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.sky-coord { display: grid; gap: 4px; }
+.sky-coord input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-family: var(--f-mono);
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sky-coord input:focus-visible { border-color: var(--ink); }
+.sky-where { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Place and stars: on wide and medium always open (ui/sky-controls.js keeps it open) and its summary is hidden, so the
+   card reads as one sheet; the compact narrow sheet folds it behind the summary (review int-02). */
+.sky-more-summary { display: none; }
+.sky-more-body { display: grid; gap: 18px; }
+.sky-stars-block { display: grid; gap: 8px; }
+.sky-stars { list-style: none; display: grid; gap: 4px; }
+.sky-stars:empty { display: none; }
+.sky-stars button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.sky-stars button:hover { border-color: var(--ink-2); }
+.sky-stars-block:has(.sky-stars:empty) { display: none; }
+/* The tag of a star that is out of view (or behind this card), shown by ui/star-tags.js right under its button: an
+   overlay like the tag itself, so it never shifts the list under the pointer (review int-03). */
+.sky-stars-block,
+.sky-stars li { position: relative; }
+.sky-star-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 1;
+  margin-top: 2px;
+  padding: 3px 8px 3px 7px;
+  font-size: 10.5px;
+  color: var(--ink);
+  background: var(--paper);
+  border-left: 1px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--rule);
+  pointer-events: none;
+}
+.sky-star-note[hidden] { display: none; }
+
+/* Range inputs: a hairline track ruled with ticks, a ring for the thumb. */
+.range {
+  --steps: 14;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  background:
+    repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px calc((100% - 1px) / var(--steps))) 0 50% / 100% 9px no-repeat;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track { height: 1px; background: var(--ink); }
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -8.5px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.range::-moz-range-track { height: 1px; background: var(--ink); }
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+.range:focus-visible { outline-offset: 4px; }
+@media (pointer: coarse) { .range { height: 44px; } }
+
+/* --------------------------------------------------------------------------
+   Legend strip: a slow marquee on an opaque band
+   -------------------------------------------------------------------------- */
+.legend-strip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  background: var(--paper-2);
+  border-block: 1px solid var(--rule);
+}
+.legend-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
+.legend-track {
+  display: flex;
+  width: max-content;
+  /* 40 px/s: ui/marquee.js sets --legend-duration from the measured run width. */
+  animation: legend-scroll var(--legend-duration, 62s) linear infinite;
+  will-change: transform;
+}
+.legend-run { display: flex; flex: none; }
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 19px 26px;
+  font-family: var(--f-body);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.legend-item .sym { width: 13px; height: 13px; color: var(--ink-2); }
+@keyframes legend-scroll { to { transform: translate3d(-50%, 0, 0); } }
+
+.legend-strip:hover .legend-track,
+.legend-strip:focus-within .legend-track,
+.legend-strip.is-paused .legend-track,
+.legend-strip:has(.legend-pause[aria-pressed="true"]) .legend-track { animation-play-state: paused; }
+
+.legend-pause {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 clamp(16px, 2vw, 28px);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--label);
+  background: var(--paper-2);
+  border: 0;
+  border-left: 1px solid var(--rule);
+}
+.legend-pause::before {
+  content: "";
+  width: 8px;
+  height: 10px;
+  border-inline: 2px solid currentColor;
+}
+.legend-pause[aria-pressed="true"] { color: var(--ink); }
+.legend-pause[aria-pressed="true"]::before {
+  width: 0;
+  height: 0;
+  border-inline: 0;
+  border-left: 8px solid currentColor;
+  border-block: 5px solid transparent;
+}
+.legend-pause:focus-visible { outline-offset: -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .legend-track { animation: none; width: auto; }
+  .legend-run { flex-wrap: wrap; justify-content: center; flex: 1 1 auto; padding: 8px 0; }
+  .legend-run + .legend-run { display: none; }
+  .legend-item { padding: 10px 20px; }
+  .legend-viewport { -webkit-mask-image: none; mask-image: none; }
+  .legend-pause { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Manifesto and the note on the name
+   -------------------------------------------------------------------------- */
+.manifesto-text {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: var(--fs-manifesto);
+  line-height: 1.25;
+  letter-spacing: -.012em;
+  font-variation-settings: var(--fv-roman);
+  color: var(--ink);
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+.name-note {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.name-rose { width: 40px; height: 40px; color: var(--ink); }
+.name-note p { font-size: 17px; color: var(--ink-2); max-width: 54ch; }
+
+/* --------------------------------------------------------------------------
+   02 · The symptom ledger
+   -------------------------------------------------------------------------- */
+.ledger {
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.ledger-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 6px;
+  padding: 22px 0 26px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.ledger-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--ink);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform .35s var(--ease);
+}
+.ledger-no {
+  grid-row: 1;
+  padding-top: .9em;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: var(--label);
+  transition: color .3s var(--ease);
+}
+.ledger-title {
+  grid-column: 2;
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.1;
+}
+.symptom {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 0;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+}
+.ledger-text {
+  grid-column: 2;
+  font-size: 17px;
+  color: var(--ink-2);
+  max-width: 44ch;
+}
+.ledger-row:hover::before,
+.ledger-row:focus-within::before,
+.ledger-row.is-active::before,
+.ledger-row:has([aria-pressed="true"])::before { transform: scaleY(1); }
+.ledger-row:hover .ledger-no,
+.ledger-row:focus-within .ledger-no,
+.ledger-row.is-active .ledger-no,
+.ledger-row:has([aria-pressed="true"]) .ledger-no { color: var(--gilt-text); }
+
+/* --------------------------------------------------------------------------
+   03 · Route rows (native <details>)
+   -------------------------------------------------------------------------- */
+.route-rows { border-top: 1px solid var(--rule); }
+.route-row { border-bottom: 1px solid var(--rule); }
+.route-row-summary {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-areas: "sym name toggle" ". when toggle";
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  min-height: 44px;
+  padding: 20px 2px 22px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.route-row-summary::-webkit-details-marker { display: none; }
+.route-row-summary .sym { grid-area: sym; justify-self: center; transition: color .3s var(--ease); }
+.route-row-name {
+  grid-area: name;
+  font-size: 28px;
+  line-height: 1.1;
+  transition: transform .4s var(--ease);
+}
+.route-row-when {
+  grid-area: when;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.route-row-toggle {
+  grid-area: toggle;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  font-family: var(--f-mono);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink);
+  transition: border-color .3s var(--ease), background-color .3s var(--ease), color .3s var(--ease);
+}
+.route-row-toggle::before { content: "+"; }
+.route-row[open] .route-row-toggle::before { content: "\2212"; }
+.route-row-summary:hover .route-row-name,
+.route-row.is-pointed .route-row-name,
+.route-row[open] .route-row-name { transform: translateX(4px); }
+.route-row-summary:hover .route-row-toggle,
+.route-row.is-pointed .route-row-toggle { border-color: var(--ink); }
+.route-row[open] .route-row-toggle { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.route-row[open] .route-row-summary .sym,
+.route-row.is-active .route-row-summary .sym { color: var(--gilt-text); }
+
+.route-row-body {
+  display: grid;
+  gap: 18px;
+  margin: 0 0 24px 42px;
+  padding: 24px 26px 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+}
+.route-row-body > p { font-size: 16.5px; color: var(--ink); max-width: 54ch; }
+
+.ruled-list { list-style: none; }
+.ruled-list li {
+  position: relative;
+  padding: 10px 0 10px 24px;
+  border-top: 1px solid var(--rule);
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.ruled-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(10px + .72em);
+  width: 12px;
+  height: 1px;
+  background: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   04 · The method: bearing ledger, definitions, tabs, route panels, legs
+   -------------------------------------------------------------------------- */
+.bearings {
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.bearing {
+  position: relative;
+  padding: 16px 0 18px 54px;
+  border-bottom: 1px solid var(--rule);
+}
+.bearing-title { font-size: 23px; line-height: 1.15; }
+.bearing-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .25em;
+  min-height: 44px;
+  padding-block: 6px;
+  margin-block: -6px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.bearing-no {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: var(--label);
+}
+.bearing-sep { color: var(--ink-2); }
+.bearing-sub {
+  font-style: italic;
+  font-weight: 400;
+  font-variation-settings: var(--fv-italic);
+  color: var(--ink-2);
+}
+.bearing-link:hover .bearing-name { text-decoration: underline 1px; text-underline-offset: .2em; }
+/* The link's 44 px box runs 6 px past its line at the bottom (the target size), so the usual 3 px ring offset put the
+   ring on the cap line of the text below, and the italic ran up to its right edge (round 3, review R3AD-07): the ring
+   is drawn just inside the box instead, which gains 6 px each side (the margins keep the layout). */
+.bearing-link { padding-inline: 6px; margin-inline: -6px; }
+.bearing-link:focus-visible { outline-offset: -2px; }
+.bearing-text { margin-top: 4px; font-size: 15.5px; color: var(--ink-2); max-width: 46ch; }
+
+.defs { display: grid; gap: 10px; }
+.defs-row { display: flex; align-items: baseline; gap: 14px; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
+.defs dt {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 8.5em;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.defs dt::before { content: ""; flex: none; }
+.defs-row--waypoint dt::before { width: 9px; height: 9px; border: 1.25px solid var(--ink); border-radius: 50%; }
+.defs-row--sheet dt::before { width: 8px; height: 10px; border: 1.25px solid var(--ink); }
+
+.route-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.route-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink-2);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  transition: background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease);
+}
+.route-tab:hover { color: var(--ink); border-color: var(--ink-2); }
+.route-tab[aria-selected="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+.route-tab[aria-selected="true"] .sym { color: var(--paper); }
+
+.route-panels { display: grid; }
+.route-panel { display: grid; gap: 28px; }
+.route-panel:focus-visible { outline-offset: 8px; }
+.route-head {
+  display: grid;
+  gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+}
+.route-no { color: var(--ink); }
+.route-question { font-size: clamp(26px, 2.3vw, 34px); line-height: 1.12; max-width: 22ch; }
+.route-scale {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.route-scale-zero { color: var(--ink); }
+.route-scale-bar {
+  flex: 0 1 140px;
+  min-width: 56px;
+  height: 9px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px calc((100% - 1px) / 4)) 0 0 / 100% 100% no-repeat;
+}
+
+/* The legs, joined by a dotted route with a waypoint at each card. */
+.legs {
+  list-style: none;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding-left: 34px;
+}
+.legs::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 34px;
+  bottom: 34px;
+  border-left: 1.5px dotted var(--ink-2);
+}
+.leg {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 20px 24px 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  transition: border-color .3s var(--ease);
+}
+.leg::before {
+  content: "";
+  position: absolute;
+  left: -31px;
+  top: 25px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.25px solid var(--ink);
+  background: var(--paper);
+  transition: transform .3s var(--ease), background-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+.leg:hover,
+.leg:focus-within,
+.leg.is-active,
+.leg.is-pointed { border-color: var(--ink-2); }
+.leg:hover::before,
+.leg.is-active::before,
+.leg.is-pointed::before { transform: scale(1.25); }
+/* Signed waypoint: a filled disc inside a ring (ui/method.js adds .is-signed). */
+.leg.is-signed::before {
+  background: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 3.75px var(--ink);
+  transform: scale(.75);
+}
+.leg-bearing { color: var(--label); }
+.leg-no { color: var(--ink); margin-right: .35em; }
+.leg-title { font-size: 24px; line-height: 1.12; }
+.leg-text { font-size: 15.5px; line-height: 1.55; color: var(--ink-2); max-width: 52ch; }
+.leg-meta {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--f-mono);
+}
+.leg-meta-row {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+.leg-meta dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--label);
+}
+.leg-meta dd { font-size: 12.5px; line-height: 1.45; letter-spacing: .01em; color: var(--ink); }
+/* The Waypoint row gets a gilt-deep tick when its leg is signed. */
+.leg-waypoint dt::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -3px;
+  border-left: 1.5px solid var(--gilt-text);
+  border-bottom: 1.5px solid var(--gilt-text);
+  transform: rotate(-45deg) scale(0);
+  transition: transform .3s var(--ease);
+}
+.leg.is-signed .leg-waypoint dt::after { transform: rotate(-45deg) scale(1); }
+
+.route-foot { display: grid; gap: 22px; justify-items: start; }
+.measures { width: 100%; display: grid; gap: 8px; }
+.measures-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--gutter);
+}
+.measures-list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   05 · Numbers and case sheets
+   -------------------------------------------------------------------------- */
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  row-gap: 40px;
+}
+.number {
+  position: relative;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+}
+.number::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 9px;
+  background: var(--ink);
+}
+.number-value {
+  font-family: var(--f-display);
+  font-weight: 300;
+  font-size: var(--fs-big);
+  line-height: .92;
+  letter-spacing: -.045em;
+  font-variation-settings: var(--fv-roman);
+  font-variant-numeric: lining-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.number-unit {
+  margin-left: .04em;
+  font-style: italic;
+  font-weight: 300;
+  font-size: .46em;
+  letter-spacing: -.01em;
+  font-variation-settings: var(--fv-italic);
+  color: var(--gilt-text);
+}
+.number-text { margin-top: 16px; font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 30ch; }
+
+.cases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+.case { display: grid; align-content: start; gap: 12px; }
+.case-title { font-size: 24px; line-height: 1.15; }
+.case-dl { display: grid; gap: 0; margin-top: 4px; }
+.case-dl > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.case-dl dt {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--label);
+}
+.case-dl dd { font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.case-dl strong { color: var(--ink); font-weight: 600; }
+.sheet--notes .note { margin-top: -12px; }
+
+/* --------------------------------------------------------------------------
+   06 · Charted: the logo grid on pine
+   -------------------------------------------------------------------------- */
+.logo-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+}
+.logo-cell {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: clamp(180px, 15vw, 220px);
+  padding: 28px 24px 18px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.logo {
+  align-self: center;
+  justify-self: center;
+  width: auto;
+  height: var(--logo-h, 44px);
+  max-width: min(72%, 230px);
+  object-fit: contain;
+}
+/* Optical balance: wide wordmarks sit lower, tall marks a little higher,
+   so the six read at the same weight (44 px is the reference height). */
+.logo--fifa { --logo-h: 66px; }
+.logo--disney { --logo-h: 50px; }
+.logo--aeromexico { --logo-h: 30px; }
+.logo--idb { --logo-h: 34px; }
+.logo--colsubsidio { --logo-h: 33px; }
+.logo--spe { --logo-h: 66px; }
+.logo-caption { justify-self: start; margin-top: 18px; font-size: 10.5px; color: var(--ink-2); }
+.clients-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+.clients-foot .note { color: var(--ink-2); }
+.sheet--pine .btn { background: transparent; }
+.sheet--pine .btn:hover { background: rgba(244, 239, 228, .08); }
+
+/* --------------------------------------------------------------------------
+   07 · The survey card
+   -------------------------------------------------------------------------- */
+.survey-intro { display: grid; gap: 28px; justify-items: start; }
+.survey-card { padding: 0; }
+.survey-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--rule);
+}
+.survey-card-head .mono-label { font-size: 10.5px; }
+.survey-card-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--ink-2);
+  color: var(--ink);
+}
+.survey-client {
+  padding: 20px 22px 4px;
+  font-family: var(--f-display);
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  font-variation-settings: var(--fv-roman);
+  color: var(--ink);
+}
+.survey-rows { list-style: none; padding: 8px 22px 6px; }
+.survey-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 9.5em) minmax(0, 1fr) 2.4em;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.survey-row:last-child { border-bottom: 0; }
+.survey-row:focus-visible { outline-offset: 2px; }
+.survey-name { font-size: 15px; line-height: 1.3; color: var(--ink); }
+.survey-bar {
+  position: relative;
+  height: 14px;
+  /* A 0-100 scale: baseline plus a tick every 10 points. */
+  background:
+    linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px calc((100% - 1px) / 10)) 0 50% / 100% 7px no-repeat;
+}
+.survey-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  height: 6px;
+  width: calc(var(--v, 0) * 1%);
+  background: var(--ink);
+  transition: width .3s var(--ease);
+}
+.survey-value,
+.survey-output {
+  font-family: var(--f-mono);
+  font-size: 14px;
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.survey-range { --steps: 10; display: none; }
+.survey-output { display: none; }
+.survey-row:hover .survey-name,
+.survey-row:focus-visible .survey-name,
+.survey-row:focus-within .survey-name,
+.survey-row.is-focus .survey-name,
+.survey-row.is-pointed .survey-name { text-decoration: underline 1px var(--gilt-text); text-underline-offset: .25em; }
+
+/* Try mode: ui/survey.js sets data-mode="own" on #survey-card. */
+#survey-card[data-mode="own"] .survey-bar,
+#survey-card[data-mode="own"] .survey-value { display: none; }
+#survey-card[data-mode="own"] .survey-range,
+#survey-card[data-mode="own"] .survey-output { display: block; }
+
+.survey-findings {
+  display: grid;
+  gap: 10px;
+  padding: 16px 22px 22px;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.survey-findings strong { color: var(--ink); font-weight: 600; }
+
+.survey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.survey-actions #survey-reset,
+.survey-actions #survey-carry,
+.survey-sketch { display: none; }
+.sheet--survey:has(#survey-card[data-mode="own"]) #survey-reset,
+.sheet--survey:has(#survey-card[data-mode="own"]) #survey-carry { display: inline-flex; }
+.sheet--survey:has(#survey-card[data-mode="own"]) #survey-try { display: none; }
+.sheet--survey:has(#survey-card[data-mode="own"]) .survey-sketch { display: block; flex-basis: 100%; }
+
+/* The five ring sets (fallback figure, drawn as SVG) */
+.survey-map { width: 100%; height: auto; overflow: visible; }
+.survey-map .contour {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: .78;
+}
+.survey-map .contour--index { stroke-width: 1.75; opacity: 1; }
+.survey-map .survey-peak { color: var(--ink); }
+.survey-map-label {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  fill: var(--label);
+}
+.survey-map-value { fill: var(--ink); }
+.survey-map-key {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  fill: var(--label);
+}
+.survey-hill { transition: opacity .3s var(--ease); }
+.survey-map.has-focus .survey-hill:not(.is-focus) { opacity: .45; }
+/* Compact map (rendered under 480 px wide; ui/survey.js sets .is-compact and --u, viewBox units per CSS px): full
+   labels would be 5-7 px type there, so each name gives way and its value stands beside the hill as a spot height
+   (the card rows above list the names with the same symbols). Sizes are real px times --u; ui/survey.js sizes the
+   peak symbols itself (review resp-09). */
+.survey-map.is-compact .survey-map-name { display: none; }
+.survey-map.is-compact .survey-map-label { font-size: calc(12px * var(--u, 1)); letter-spacing: .06em; }
+.survey-map.is-compact .survey-map-key { font-size: calc(9.5px * var(--u, 1)); }
+
+/* --------------------------------------------------------------------------
+   08 · The map-maker: rose note and principles
+   -------------------------------------------------------------------------- */
+.rose-note {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding-top: 26px;
+  border-top: 1px solid var(--rule);
+}
+.rose-note-title { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.05; }
+.rose-note p:not(.mono-label) { font-size: 16.5px; color: var(--ink-2); max-width: 48ch; }
+.rose-note .btn { margin-top: 8px; }
+
+.principles {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px var(--gutter);
+}
+.principle {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+}
+.principle h3 { font-size: 22px; line-height: 1.18; letter-spacing: -.015em; }
+.principle p { font-size: 15.5px; line-height: 1.55; color: var(--ink-2); }
+
+/* The rose in its bezel (fallback figure) */
+.rose-figure { width: 100%; height: auto; overflow: visible; }
+.rose-figure .bezel-line,
+.rose-figure .bezel-tick {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rose-figure .bezel-line { opacity: .7; }
+.rose-figure .bezel-tick { opacity: .6; }
+.rose-figure .bezel-tick--90 { stroke-width: 1.75; opacity: .8; }
+.rose-figure .bezel-waypoint {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.rose-figure .bezel-dirs text {
+  font-family: var(--f-mono);
+  font-size: 5px;
+  letter-spacing: .1em;
+  fill: var(--label);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.rose-figure .bezel-dirs .bezel-west { fill: var(--gilt-text); }
+.about-rose {
+  color: var(--ink);
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transform: rotate(var(--rose-angle, 0rad));
+}
+
+/* --------------------------------------------------------------------------
+   09 · Coordinates: the pine panel and the form
+   -------------------------------------------------------------------------- */
+.contact-panel {
+  position: relative;
+  display: grid;
+  gap: clamp(36px, 4vw, 52px);
+  padding: clamp(32px, 4vw, 60px);
+  background: var(--pine-panel);
+  /* Opaque pine (the panel over local night) on the 48 px edge, where the scene's pine rect (inset 24 px, feathered
+     24 px) let the day sky through as a light bevel (review art-05). It paints under the content, ticks and form. On
+     narrow the whole panel is opaque pine instead (below), as in prefers-contrast and the fallbacks. */
+  box-shadow: inset 0 0 0 48px var(--pine-panel-edge);
+  color: var(--ink);
+}
+.contact-panel::before { --c: var(--sage); }
+.contact-info { display: grid; gap: 28px; align-content: start; }
+.contact-info .sec-head { margin-bottom: 0; }
+.contact-email { font-family: var(--f-display); font-size: clamp(26px, 2.8vw, 42px); line-height: 1.1; letter-spacing: -.015em; }
+.contact-email a {
+  font-variation-settings: var(--fv-roman);
+  text-decoration: underline 1px;
+  text-decoration-color: var(--ivory-2);
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  transition: text-decoration-color .3s var(--ease);
+}
+.contact-email a:hover { text-decoration-color: var(--gilt); }
+.contact-lines { display: grid; border-top: 1px solid var(--rule); }
+.contact-lines > div {
+  display: grid;
+  grid-template-columns: minmax(9em, 14em) minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.contact-lines dt {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--label);
+}
+.contact-lines dd { font-size: 16.5px; color: var(--ink); }
+
+.survey-form { display: grid; gap: 20px; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.field { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.field label {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--label);
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.4;
+  color: #F4EFE4;
+  background: #123529;
+  border: 1px solid #22493D;
+  border-bottom-color: rgba(191, 208, 198, .55);
+  border-radius: 0;
+  transition: border-color .2s var(--ease);
+}
+.field textarea { min-height: 140px; resize: vertical; }
+/* .75 composites to #94A99F on the field, 5.4:1 (review a11y-08: .62 gave 4.2:1); still well under the entered #F4EFE4. */
+.field textarea::placeholder { color: rgba(191, 208, 198, .75); }
+/* Focusing a field (contact.js focuses the first invalid one after a submit) scrolls it 40 px further below the header
+   than an anchor, so its label above stays in view too (review a11y-04). */
+.field :is(input, select, textarea) { scroll-margin-top: calc(var(--anchor-offset) + 40px); }
+.field input:hover,
+.field select:hover,
+.field textarea:hover { border-bottom-color: rgba(244, 239, 228, .8); }
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  border-bottom-color: #F4EFE4;
+  outline: 2px solid #C9A14B;
+  outline-offset: 3px;
+}
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -6px;
+  border-right: 1px solid #F4EFE4;
+  border-bottom: 1px solid #F4EFE4;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.field select { -webkit-appearance: none; appearance: none; padding-right: 44px; cursor: pointer; }
+.field select option { color: #143D31; background: #F4EFE4; }
+.field-error { font-size: 13.5px; line-height: 1.4; color: #F4EFE4; }
+.field-error:empty { display: none; }
+.field-error:not(:empty)::before { content: "\2014\00a0"; color: var(--gilt); }
+
+.form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 4px;
+}
+.form-foot .btn-solid { background: #F4EFE4; color: #143D31; border-color: #F4EFE4; }
+.form-foot .btn-solid:hover { background: #E9E2D0; }
+/* The inactive submit, while sending and once sent (review a11y-07): ui/contact.js sets aria-disabled, not disabled,
+   so keyboard focus stays on the button. It is dimmed by colour rather than opacity, so the --focus ring around it
+   keeps full strength, and it loses its hover cues. */
+.form-foot .btn[aria-disabled="true"],
+.form-foot .btn[aria-disabled="true"]:hover {
+  cursor: default;
+  color: rgba(244, 239, 228, .62);
+  background: transparent;
+  border-color: rgba(244, 239, 228, .38);
+}
+.form-foot .btn[aria-disabled="true"] .i-arrow { transform: none; }
+@media (forced-colors: active) {
+  .form-foot .btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
+}
+.form-hint { font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 34ch; }
+.form-status {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: .08em;
+  color: #F4EFE4;
+}
+.form-status:not(:empty),
+.no-js .form-status:target {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-left: 2px solid var(--gilt);
+}
+/* The no-JS return of the native post (action "/?sent=1#form-status"): ui/contact.js cannot write the thank-you
+   line, so the fragment target prints it (review int-09). */
+.no-js .form-status:target:empty::before { content: "Thank you. A consultant will reply within one business day."; }
+/* Honeypot for Netlify Forms: off screen, out of the tab order. */
+.hp-field {
+  position: absolute !important;
+  left: -10000px !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+   -------------------------------------------------------------------------- */
+.footer-sign { color: var(--ink-2); padding-top: 10px; }
+.footer-list { list-style: none; display: grid; gap: 2px; align-content: start; }
+.footer-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  text-decoration: none;
+  color: var(--ink);
+  background: linear-gradient(var(--gilt), var(--gilt)) 0 calc(50% + .8em) / 0 1px no-repeat;
+  transition: background-size .3s var(--ease);
+}
+.footer-list a:hover { background-size: 100% 1px; }
+
+.rose-window {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex: none;
+  align-self: end;
+  margin-bottom: clamp(8px, 1.4vw, 22px);
+}
+.rose-window-mark {
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  transition: opacity .2s linear;
+}
+/* With the live world the canvas rose shows through; the SVG takes over on .is-resolved. */
+.world-ready .rose-window:not(.is-resolved) .rose-window-mark { opacity: 0; }
+.rose-window.is-spinning .rose-window-mark { opacity: 0; }
+
+.wordmark {
+  display: block;
+  min-width: 0;
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--fs-wordmark);
+  line-height: .82;
+  letter-spacing: -.035em;
+  font-variation-settings: "SOFT" 50, "WONK" 1;
+  color: #F4EFE4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.wordmark:focus-visible { outline-offset: 8px; }
+
+.legal p { font-size: var(--fs-legal); line-height: 1.6; color: #BFD0C6; max-width: 82ch; }
+.legal p + p { margin-top: 10px; }
+.footer-end { display: grid; justify-items: end; gap: 14px; }
+.footer-sheet { color: var(--ink-2); }
+
+.plain-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px 10px 12px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.plain-switch:hover { border-color: var(--ink-2); }
+.plain-switch-track {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+.plain-switch-track::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform .25s var(--ease);
+}
+.plain-switch[aria-pressed="true"] .plain-switch-track { background: var(--gilt); border-color: var(--gilt); }
+.plain-switch[aria-pressed="true"] .plain-switch-track::after { transform: translateX(14px); background: #0E2B23; }
+
+/* --------------------------------------------------------------------------
+   Projected labels (world/labels.js) and star tags (ui/star-tags.js).
+   Positioned with transforms by JS; they never sit above opaque cards.
+   -------------------------------------------------------------------------- */
+.world-label,
+.star-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 8px 3px 7px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  border-left: 1px solid var(--ink);
+  will-change: transform;
+  pointer-events: none;
+}
+.world-label[hidden],
+.star-tag[hidden] { display: none !important; }
+/* A signed waypoint label gains a CSS tick. */
+.world-label.is-signed::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 4px;
+  margin-left: 8px;
+  vertical-align: .2em;
+  border-left: 1.5px solid var(--gilt-text);
+  border-bottom: 1.5px solid var(--gilt-text);
+  transform: rotate(-45deg);
+}
+.world-label.is-gilt { color: var(--gilt-text); border-left-color: var(--gilt-text); }
+/* Near the right edge a label hangs to the left of its anchor (world/labels.js adds .is-flip): the rule follows it. */
+.world-label.is-flip { border-left: 0; border-right: 1px solid var(--ink); padding: 3px 7px 3px 8px; }
+.world-label.is-gilt.is-flip { border-right-color: var(--gilt-text); }
+/* The active 04 waypoint's label (core/director.js .is-active: its leg card holds the reading line, or the leg is
+   hovered, focused or pointed at in the figure; review AD2-06) answers with its ring, in ink, never gilt: the rule
+   thickens to 2 px (1.5 px drew as 1 px at screen scale 1, round 3, review R3AD-05), the text takes the medium weight
+   (DM Mono 500 keeps the advance, so the box keeps its size) and the slip turns opaque. */
+.world-label.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  background: var(--paper);
+  border-left-width: 2px;
+  padding-left: 6px;
+}
+.world-label.is-active.is-flip { border-right-width: 2px; padding: 3px 6px 3px 8px; }
+/* A label moved clear of another, or standing off its anchor (world/labels.js adds .has-leader and --leader: the live
+   time label 6 px over the horizon, a waypoint or hill label over its ring), keeps its rule running to its anchor: a
+   leader below the box, or above it with .is-leader-up, in the rule's own colour and on the rule's side. Such labels
+   paint beneath the others (the slips never overlap), so a leader that must pass a slip on a very small bezel goes
+   under it. */
+.world-label.has-leader { z-index: -1; }
+.world-label.has-leader::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  height: var(--leader, 0px);
+  border-left: inherit;
+  border-right: inherit;
+}
+.world-label.has-leader.is-leader-up::before { top: auto; bottom: 100%; }
+.world-label.has-leader.is-flip::before { left: auto; right: -1px; }
+.world-label.is-active.has-leader::before { left: -2px; }
+.world-label.is-active.has-leader.is-flip::before { left: auto; right: -2px; }
+/* A label slid along its line to stay inside the free band (world/labels.js slide: the live time label beside a
+   pointer in the middle of a phone, or between the pointer and an open card), a label centred on its anchor
+   (.is-centred: the 03 service label, the 07 hill label, Sheet 10, the live time label over the look point; review
+   AD2-07) and a star tag in a centred spot (ui/star-tags.js): no side rule, which would mark nothing there. A short
+   tick at the anchor's x runs from the box to the anchor instead (below the box, or above it with .is-tick-up):
+   --anchor-dx from the label's centre (0 for a centred one), --anchor-x from the tag's left edge. */
+.world-label.is-slid,
+.world-label.is-centred,
+.star-tag.is-slid { border-left: 0; border-right: 0; padding-inline: 8px; }
+.world-label.is-slid::before,
+.world-label.is-centred::before,
+.star-tag.is-slid::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--anchor-dx, 0px));
+  height: var(--tick, 0px);
+  border-left: 1px solid var(--ink);
+}
+.star-tag.is-slid::before { left: var(--anchor-x, 50%); }
+.world-label.is-slid.is-tick-up::before,
+.world-label.is-centred.is-tick-up::before,
+.star-tag.is-slid.is-tick-up::before { top: auto; bottom: 100%; }
+/* Just below the horizon (the live time label at its calmAlt, a star tag in the below-horizon spot) hang the azimuth
+   ruler's ticks, the cardinal's 20 px one among them: there the slip is opaque, so none shows through it. */
+.world-label.is-turn.is-alt,
+.star-tag.is-below { background: var(--paper); }
+/* The cardinal letter over the horizon mark (E in the hero, W at 09): a bare ruler letter, no slip and no rule. */
+.world-label.is-cardinal {
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--label);
+}
+.world-label.is-cardinal::before { content: none; }
+/* The live time while the visitor turns the sky (spec 4 #2, core/director.js): an ink slip like the others, never gilt.
+   1.2 s after the last turn the director adds .is-fading and the compositor fades it, so the fade renders no frames;
+   the director hides it 0.4 s later. Reduced motion never gets the class (it simply hides). */
+.world-label.is-turn.is-fading {
+  opacity: 0;
+  transition: opacity .36s var(--ease);
+}
+
+/* ==========================================================================
+   Medium and narrow adjustments for components
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
+  .logo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .primary-nav a { font-size: 14px; }
+  .header-cta { padding-inline: 14px; }
+  .site-header .readout { border-top: 0; }
+  /* The footer's sheet line and switch sit under the legal lines, left-aligned (layout.css): the switch, narrower than
+     the line above it, kept the wide layout's right alignment inside that box and stood indented (round 3). */
+  .footer-end { justify-items: start; }
+}
+/* Under 920 px the six nowrap nav links outgrow their cell and ran under the theme toggle and the CTA (768 × 768:
+   'Contact' 66 px under the toggle, its clicks landing on the CTA; review resp-07). The header CTA steps aside there,
+   as it does on narrow; the hero's "Book a survey" and the nav's Contact remain. */
+@media (min-width: 768px) and (max-width: 919.98px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
+  .header-cta { display: none; }
+}
+@media (max-width: 1100px) and (min-width: 768px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
+  .cases { grid-template-columns: minmax(0, 1fr); }
+  .case { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); column-gap: var(--gutter); }
+  .case .case-sheet,
+  .case .case-title { grid-column: 1; }
+  .case .case-dl { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
+}
+
+/* Narrow (layout.css): phones in either orientation and portrait tablets. */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
+  .primary-nav,
+  .site-header .readout,
+  .header-cta { display: none; }
+  .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  .brand-word { font-size: 25px; }
+  .brand-rose { width: 26px; height: 26px; }
+  .header-actions { gap: 8px; }
+
+  .sec-head h2 { max-width: none; }
+  .btn { white-space: normal; text-align: left; }
+  /* The hero CTAs share one row (review art-08), so the sky shows below them on the first screen. */
+  .hero-actions { flex-wrap: nowrap; gap: 8px; }
+  .hero-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; text-align: center; }
+
+  /* The sky controls collapse to a chip; the panel opens as a compact bottom sheet (review int-02): the caption, the
+     slider and ±1 h / Now, at most 38svh with its summary, so the sky stays visible above it (the director lowers the
+     horizon to just above the sheet, ui/sky-controls.js fades the hero copy). Place and stars fold into a nested
+     section that grows the sheet to min(64vh, 520px). In the 2D fallback the open panel stays in the page flow
+     (fallback.css keeps .sky-panel static), so it covers nothing. */
+  .sky-summary-wide { display: none; }
+  .sky-summary-narrow { display: inline; }
+  .sky-panel[open] {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    background: var(--paper-2);
+    border-top: 1px solid var(--rule);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .sky-panel[open] .sky-summary {
+    display: flex;
+    justify-content: flex-start;
+    border-width: 0 0 1px;
+    background: var(--paper-2);
+  }
+  .sky-panel[open] .sky-summary-caret { margin-left: auto; }
+  .sky-panel-body {
+    position: static;
+    width: auto;
+    max-height: calc(50svh - 47px);
+    gap: 12px;
+    padding: 12px var(--margin) 14px;
+    border-width: 0;
+  }
+  .sky-panel:has(.sky-more[open]) .sky-panel-body { max-height: calc(min(64vh, 520px) - 47px); }
+  .sky-caption { padding-bottom: 10px; font-size: 13px; line-height: 1.45; }
+  /* Time on one row, in the source (and tab) order: the slider, earlier, Now, later. The summary bar above already
+     reads "Turn the sky", so the slider's label is visually hidden (still its accessible name) and the offset readout
+     sits in the bar, right of it (absolute against the fixed sheet). */
+  .sky-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .sky-time-head,
+  .sky-steps { display: contents; }
+  .sky-time-head .mono-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sky-offset { grid-column: 1 / -1; grid-row: 2; }
+  /* The 2D fallback keeps the panel in the page flow (fallback.css): the readout stays under the row there. */
+  :root:not(.no-webgl):not(.plain-map) .sky-panel[open] .sky-offset {
+    position: absolute;
+    top: 0;
+    right: calc(var(--margin) + 36px);
+    line-height: 46px;
+    pointer-events: none;
+  }
+  .sky-time .chip { padding-inline: 11px; }
+  .sky-time .range { grid-column: 1; grid-row: 1; margin-right: 4px; }
+  #sky-back { grid-column: 2; grid-row: 1; }
+  #sky-now { grid-column: 3; grid-row: 1; }
+  #sky-fwd { grid-column: 4; grid-row: 1; }
+  .sky-more-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    list-style: none;
+    cursor: pointer;
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    border-top: 1px solid var(--rule);
+    user-select: none;
+  }
+  .sky-more-summary::-webkit-details-marker { display: none; }
+  .sky-more-caret {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    margin-right: 4px;
+    border-left: 1px solid var(--ink);
+    border-top: 1px solid var(--ink);
+    transform: translateY(-2px) rotate(225deg);
+    transition: transform .3s var(--ease);
+  }
+  .sky-more[open] .sky-more-caret { transform: translateY(2px) rotate(45deg); }
+  .sky-more-body { gap: 14px; padding: 4px 0 2px; }
+
+  .legend-item { font-size: 14px; padding: 16px 20px; }
+  .range { height: 44px; }
+  /* 11.5 units: larger than the wide 10.5, yet 'SECURITY & ACCESS 68' still clears the Integration ring (at 13 it was
+     crossed); phone widths switch to the compact map instead (review resp-09). */
+  .survey-map-label { font-size: 11.5px; }
+  /* The label is visually hidden here, so the glyph alone would make a 37 px target: hold the 44 px minimum
+     (spec 6.10, review resp-12). */
+  .legend-pause { padding-inline: 14px; min-width: 44px; justify-content: center; }
+  .legend-pause-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .ledger-row { padding-left: 14px; grid-template-columns: 30px minmax(0, 1fr); }
+  .route-row-name { font-size: 24px; }
+  .route-row-body { margin-left: 0; padding: 20px 18px 14px; }
+  .route-tabs { grid-template-columns: minmax(0, 1fr); }
+  .legs { padding-left: 26px; }
+  .legs::before { left: 6px; }
+  .leg { padding: 18px 18px 16px; }
+  .leg::before { left: -26px; }
+  .leg-meta-row { grid-template-columns: 6.5em minmax(0, 1fr); }
+  .measures-list { grid-template-columns: minmax(0, 1fr); }
+
+  .numbers { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+  .cases { grid-template-columns: minmax(0, 1fr); row-gap: 28px; }
+
+  .logo-grid { grid-template-columns: minmax(0, 1fr); }
+  .logo-cell { min-height: 150px; }
+
+  .survey-row { grid-template-columns: 16px minmax(0, 1fr) 2.4em; row-gap: 6px; }
+  .survey-row .survey-bar,
+  .survey-row .survey-range { grid-column: 2 / -1; grid-row: 2; }
+  .survey-row .survey-value,
+  .survey-row .survey-output { grid-column: 3; grid-row: 1; }
+  .survey-card-head { flex-wrap: wrap; }
+  .survey-actions .btn { width: 100%; justify-content: space-between; }
+
+  .principles { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+  /* Edge to edge after its plate (layout.css), the panel is opaque pine, one field: at 94 % its interior, inside the
+     opaque 48 px edge, let the rose's rings and the contours behind it through (and the poster, wherever the canvas
+     was not drawn), a lighter rectangle around the email row (round 3). The scene still paints local night there. */
+  .contact-panel { padding: 32px var(--margin) 40px; background: var(--pine); box-shadow: none; }
+  .contact-panel::before { display: none; }
+  .contact-lines > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .field-row { grid-template-columns: minmax(0, 1fr); }
+  .form-foot .btn { width: 100%; justify-content: space-between; }
+
+  .rose-window { width: 96px; height: 96px; margin-bottom: 0; }
+  .footer-end { justify-items: start; }
+  .plain-switch { text-align: left; }
+}
+/* Narrow at 600 px and wider (portrait tablets, landscape phones; layout.css widens the gutters there): the logos pair
+   up into the medium 2 × 3 ruled block and the principles into two columns. One logo per 735-990 px row read as a
+   stretched phone, 901 px tall (review resp-14); the single column stays for phones under 600 px. */
+@media (min-width: 600px) and (max-width: 767.98px), (min-width: 600px) and (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (min-width: 600px) and (max-width: 1199.98px) and (max-height: 499.98px) {
+  .logo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Under 375 px the hero CTA's arrow steps aside, so "Book a survey" stays on one line beside its partner. */
+@media (max-width: 374.98px) {
+  .hero-actions .i-arrow { display: none; }
+}
+
+/* ==========================================================================
+   prefers-contrast: more: opaque panels, stronger secondary ink
+   ========================================================================== */
+@media (prefers-contrast: more) {
+  :root { --ink-2: var(--ink); --label: var(--ink); }
+  /* Opaque, so the edge bands' local-night colours (layout.css, above) would only leave a seam. */
+  .sheet--pine,
+  .contact-panel { background: #143D31; box-shadow: none; }
+  .world-label,
+  .star-tag { background: var(--paper); }
+  .field input,
+  .field select,
+  .field textarea { border-color: #BFD0C6; }
+}
+
+/* ==========================================================================
+   forced-colors: active (Windows contrast themes; review a11y-05)
+   The system palette replaces backgrounds with Canvas, so the states that are drawn only as a fill would vanish:
+   the white one-colour client logos (on near-white in a light theme), the selected route tab, the pressed symptom's
+   rule, the Plain-map switch's knob and track, and the survey bars. These keep their own, explicit colours.
+   ========================================================================== */
+@media (forced-colors: active) {
+  /* The logos are white artwork: keep each cell on pine, whatever the theme's Canvas. */
+  .logo-cell { forced-color-adjust: none; background: #143D31; color: #BFD0C6; border-color: #22493D; }
+  /* The selected tab in the system's selection colours (a border alone reads like the focus ring). */
+  .route-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .route-tab[aria-selected="true"] .sym { color: HighlightText; }
+  /* The pressed symptom: a full-height Highlight bar instead of the 2 px ink rule. */
+  .ledger-row:has([aria-pressed="true"])::before { forced-color-adjust: none; background: Highlight; width: 4px; transform: none; }
+  /* The switch: the knob in ButtonText; on, a Highlight track with a HighlightText knob. */
+  .plain-switch-track::after { forced-color-adjust: none; background: ButtonText; }
+  .plain-switch[aria-pressed="true"] .plain-switch-track { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .plain-switch[aria-pressed="true"] .plain-switch-track::after { background: HighlightText; }
+  .survey-bar-fill { forced-color-adjust: none; background: CanvasText; }
+  /* The paper mats (layout.css body::before) are gradient strips, which forced colours drop: draw them in Canvas. */
+  body::before {
+    forced-color-adjust: none;
+    background:
+      linear-gradient(Canvas, Canvas) 0 0 / 100% var(--header-top) no-repeat,
+      linear-gradient(Canvas, Canvas) 0 100% / 100% var(--frame-foot) no-repeat,
+      linear-gradient(Canvas, Canvas) 0 0 / var(--frame) 100% no-repeat,
+      linear-gradient(Canvas, Canvas) 100% 0 / var(--frame) 100% no-repeat;
+  }
+}

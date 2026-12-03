@@ -1,0 +1,204 @@
+<!doctype html>
+<!--
+  Dev-only UI harness (not part of the build input). It loads index.html's <body> into this page, then wires every
+  src/ui/*.js module the way main.js will, with a small scroll-driven stand-in for the director (station index, turn
+  weight, readout, the 04 leg signing). Optionally it mounts the real 3D world so the star tags and the rose handle
+  can be checked against real projections.
+
+  dev-ui.html?…
+    time=<ISO>  lat=<deg>  lon=<deg>  place=<name>  source=timezone|manual   frozen sky (reference sky A:
+                time=2026-12-02T02:00:00Z&lat=4.711&lon=-74.0721&place=Bogotá&source=timezone&tz=America/Bogota)
+    tz=<IANA>        the caption's clock zone
+    world=1          mount the 3D world (createWorld, all modules, software GL allowed)
+    nowebgl=1        add html.no-webgl (the fallback, as a failed probe would)
+    studio           act as if config STUDIO were set (Bogotá): shows the "Studio sky" button
+    plain            the Plain map (as on the real page; also read from localStorage)
+    theme            from localStorage 'anduril-theme' (tools/shoot.mjs --theme) or the system, as on the real page
+  window.__ui = { store, observer, mods, f, world, rig } once ready; window.__ready = true.
+-->
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F4EFE4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E2B23" media="(prefers-color-scheme: dark)">
+<title>UI harness</title>
+<script>
+  // The same flags as index.html's head script (theme, plain map, js), plus ?nowebgl. No WebGL probe here.
+  (function (d, w) {
+    var h = d.documentElement, cl = h.classList;
+    cl.remove('no-js'); cl.add('js');
+    var t = null;
+    try { t = w.localStorage.getItem('anduril-theme'); } catch (e) {}
+    if (t === 'day') t = 'light'; else if (t === 'night') t = 'dark';
+    if (t !== 'light' && t !== 'dark') t = (w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    h.setAttribute('data-theme', t);
+    var plain = false;
+    try { var p = w.localStorage.getItem('anduril-plain-map'); plain = p === '1' || p === 'true' || p === 'on'; } catch (e) {}
+    var q = new URLSearchParams(w.location.search);
+    if (q.has('plain')) plain = !/^(0|false|off)$/i.test(q.get('plain') || '');
+    if (plain) cl.add('plain-map');
+    if (q.has('nowebgl')) cl.add('no-webgl');
+  })(document, window);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+<link rel="stylesheet" href="/src/styles/tokens.css">
+<link rel="stylesheet" href="/src/styles/base.css">
+<link rel="stylesheet" href="/src/styles/layout.css">
+<link rel="stylesheet" href="/src/styles/components.css">
+<link rel="stylesheet" href="/src/styles/fallback.css">
+</head>
+<body>
+<script type="module">
+  import { createStore } from '/src/core/state.js';
+  import { createObserver } from '/src/astro/observer.js';
+  import { createRig, layoutMode } from '/src/core/camera-rig.js';
+  import { createFrameState, copyCam } from '/src/core/frame.js';
+  import { easeInOutSine } from '/src/core/tween.js';
+  import { STATIONS, SERVICES } from '/src/world/layout.js';
+  import { initTheme } from '/src/ui/theme.js';
+  import { initHeader } from '/src/ui/header.js';
+  import { initSkyControls, computeNamedStars } from '/src/ui/sky-controls.js';
+  import { initStarTags } from '/src/ui/star-tags.js';
+  import { initMarquee } from '/src/ui/marquee.js';
+  import { initSymptoms } from '/src/ui/symptoms.js';
+  import { initRoutes } from '/src/ui/routes.js';
+  import { initMethod } from '/src/ui/method.js';
+  import { initSurvey } from '/src/ui/survey.js';
+  import { initRoseDrag } from '/src/ui/rose-drag.js';
+  import { initContact } from '/src/ui/contact.js';
+  import { initPlainMap } from '/src/ui/plain-map.js';
+  import { initFallbackSky } from '/src/ui/fallback-sky.js';
+
+  const q = new URLSearchParams(location.search);
+
+  // 1. The page: index.html's <body>, imported as is (no scripts in it).
+  const html = await (await fetch('/index.html')).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const node of Array.from(doc.body.childNodes)) document.body.appendChild(document.importNode(node, true));
+  document.title = `UI harness · ${doc.title}`;
+
+  // 2. Store and observer (optionally a frozen reference sky).
+  const reducedMq = matchMedia('(prefers-reduced-motion: reduce)');
+  const store = createStore({ reducedMotion: reducedMq.matches, layout: layoutMode(innerWidth, innerHeight) });
+  const lat = parseFloat(q.get('lat')), lon = parseFloat(q.get('lon'));
+  const place = Number.isFinite(lat) && Number.isFinite(lon)
+    ? { latDeg: lat, lonDeg: lon, place: q.get('place') || '', source: q.get('source') || 'manual' } : undefined;
+  const studio = q.has('studio') ? { latDeg: 4.711, lonDeg: -74.0721, place: 'Bogotá' } : null;   // config STUDIO stand-in
+  const observer = createObserver({ place, studio, date: q.get('time') || null, timeZone: q.get('tz') || undefined });
+
+  // Scroll-mapping cache of the stand-in director (filled by measureAnchors, which modules may call during init).
+  let anchors = [], legRects = [];
+  let firstWorldFrame = false;
+
+  // 3. World (optional).
+  let world = null;
+  const mods = {};
+  const named = { cat: null, names: null, buf: [] };
+  const getVisibleStars = () => (world ? world.projectNamedStars()
+    : named.cat ? computeNamedStars(observer.get(), named.cat, named.names, named.buf) : null);
+
+  // 4. UI modules, in main.js order.
+  mods.theme = initTheme({ store });
+  mods.header = initHeader({ store, observer, timeZone: q.get('tz') || undefined });
+  mods.sky = initSkyControls({ store, observer, getVisibleStars, studio });
+  mods.tags = initStarTags({ store, observer, projectNamedStars: null });
+  mods.marquee = initMarquee({ store });
+  mods.symptoms = initSymptoms({ store });
+  const remeasure = () => { measureAnchors(); };
+  mods.routes = initRoutes({ store, onLayoutChange: remeasure });
+  mods.method = initMethod({ store, onLayoutChange: remeasure });
+  mods.survey = initSurvey({ store, onLayoutChange: remeasure });
+  mods.rose = initRoseDrag({ store, projectRose: null });
+  mods.contact = initContact({ store, onLayoutChange: remeasure });
+  mods.fallbackSky = initFallbackSky({ store, observer });
+
+  async function mountWorld() {
+    if (world || document.documentElement.classList.contains('plain-map')) return;
+    const { createWorld } = await import('/src/world/index.js');
+    const { createQuality } = await import('/src/core/quality.js');
+    world = await createWorld({
+      canvas: document.getElementById('world'), labelsEl: document.getElementById('world-labels'),
+      store, observer, quality: createQuality(), allowSoftware: true, governor: false,
+    });
+    mods.tags.setProjector(world.projectNamedStars);
+    mods.rose.setProjector(world.projectRose);
+    mods.sky.setStarSource(world.projectNamedStars);
+    firstWorldFrame = true;
+  }
+  function disposeWorld() {
+    if (!world) return;
+    mods.tags.setProjector(null);
+    mods.rose.setProjector(null);
+    mods.sky.setStarSource(getVisibleStars);
+    world.dispose();
+    world = null;
+    document.documentElement.classList.remove('world-ready');
+  }
+  mods.plain = initPlainMap({ store, onDisable: disposeWorld, onEnable: () => { if (q.get('world') === '1') mountWorld(); } });
+
+  import('/src/astro/catalog.js').then(async ({ catalog }) => {
+    const { matchStarNames } = await import('/src/data/star-names.js');
+    named.cat = catalog();
+    named.names = matchStarNames(named.cat);
+    mods.sky.refresh();
+  });
+
+  // 5. A stand-in director: scroll mapping (spec 3.1), camera, readout, 04 legs, store mirrors.
+  const rig = createRig({ side: observer.get().s, mode: layoutMode(innerWidth, innerHeight), reducedMotion: reducedMq.matches });
+  const f = createFrameState();
+  function measureAnchors() {
+    const sy = scrollY;
+    anchors = Array.from(document.querySelectorAll('[data-station]'))
+      .sort((a, b) => +a.dataset.station - +b.dataset.station)
+      .map((el) => el.getBoundingClientRect().top + sy);
+    const panel = document.querySelector('.route-panel:not([hidden])');
+    legRects = panel ? Array.from(panel.querySelectorAll('.leg')).map((el) => { const r = el.getBoundingClientRect(); return [r.top + sy, r.bottom + sy]; }) : [];
+  }
+  measureAnchors();
+  addEventListener('resize', () => { rig.setMode(layoutMode(innerWidth, innerHeight)); measureAnchors(); if (world) world.resize(); });
+  observer.onChange(() => rig.setSide(observer.get().s));
+  if (document.fonts) document.fonts.ready.then(measureAnchors);
+
+  let last = performance.now();
+  function tick(now) {
+    f.dt = Math.min((now - last) / 1000, 0.1); f.t = now / 1000; last = now;
+    const vh = innerHeight, y = scrollY + 0.5 * vh;
+    let i = 0;
+    for (let k = 0; k < anchors.length; k++) if (anchors[k] <= y) i = k;
+    const a0 = anchors[i], a1 = anchors[i + 1] ?? (a0 + vh);
+    const W = Math.min(0.3 * (a1 - a0), 0.6 * vh);
+    f.index = i;
+    f.p = Math.max(0, Math.min(1, (y - a0) / (a1 - a0)));
+    f.w = i < anchors.length - 1 && y > a1 - W ? easeInOutSine((y - (a1 - W)) / W) : 0;
+    const s = store.get();
+    copyCam(f.cam, rig.damp(rig.sample(f.index, f.w), f.dt));
+    f.sheet = s.contact && s.contact.done && i >= 9 ? '10' : STATIONS[i].sheet;
+    f.readout = rig.readout(f.cam, f.sheet);
+    // 04: active = the leg holding the reading line; signed once the line passes 85 % of the card.
+    f.method.active = -1;
+    for (let k = 0; k < 5; k++) {
+      const r = legRects[k];
+      f.method.signed[k] = r && y > r[0] + 0.85 * (r[1] - r[0]) ? 1 : 0;
+      if (r && y >= r[0] && y < r[1] && i === 4) f.method.active = k;
+    }
+    f.night = s.night; f.starHover = s.starFocus; f.rose.angle = s.rose.angle;
+    f.reducedMotion = s.reducedMotion;
+    mods.header.frame(f);
+    mods.method.frame(f);
+    if (world && world.frame(f) && firstWorldFrame) { firstWorldFrame = false; document.documentElement.classList.add('world-ready'); }
+    mods.tags.frame(f);
+    mods.rose.frame(f);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  if (q.get('world') === '1') await mountWorld();
+  window.__ui = { store, observer, mods, f, rig, get world() { return world; }, mountWorld, disposeWorld, measureAnchors, SERVICES };
+  window.__ready = true;
+</script>
+</body>
+</html>

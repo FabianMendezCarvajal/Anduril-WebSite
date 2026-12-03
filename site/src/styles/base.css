@@ -1,0 +1,183 @@
+/* ==========================================================================
+   base.css: reset, body, typography, focus, skip link, grain, sr-only.
+   ========================================================================== */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Lenis drives smooth scrolling when it is on; native jumps otherwise. */
+  scroll-behavior: auto;
+  background: var(--paper);
+  /* No browser tap flash (Chrome on Android's blue, off the palette; round 3, review R3AD-08): the controls answer a
+     tap with their own :active, pressed and :focus-visible states. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Paper grain: 4 % noise over everything, never interactive (z 50). */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-grain);
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>");
+  background-size: 220px 220px;
+}
+
+/* ---- Elements ---- */
+img, svg, canvas, video { display: block; max-width: 100%; }
+img { height: auto; }
+svg { overflow: visible; }
+
+p, ul, ol, dl, dd, figure, blockquote { margin: 0; }
+ul, ol { padding: 0; }
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+
+[hidden] { display: none !important; }
+
+/* Anchor targets clear the fixed header (spec 6.11). */
+[id] { scroll-margin-top: var(--anchor-offset); }
+/* Focus scrolling clears it too, a little further (review a11y-04: tabbing backwards left the 07 survey rows and the 04
+   bearing links under the header). :where() keeps zero specificity, so every [id] anchor target keeps its 88 / 72 px
+   (115 px on medium, where the readout tab hangs below the header: layout.css);
+   scroll-padding-top on the root would be added to those margins by Lenis and by native anchor jumps. */
+:where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-top: calc(var(--anchor-offset) + 8px); }
+/* On wide and medium they also clear the bottom mat (layout.css body::before): a field tabbed to at the foot of the
+   window scrolls up until it and its focus ring sit above the paper margin, 8 px of air included. --frame-foot is 0 in
+   the narrow layout, so nothing changes there. Chrome scrolls a focused textarea only until its caret shows, so
+   ui/contact.js finishes a Tab onto a form control the nearest way when it is not wholly inside these margins. */
+:where(a[href], button, summary, input, select, textarea, [tabindex]) { scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 8px)); }
+/* Those 8 px fit the 5 px ring (2 px outline, 3 px offset). The two rings drawn 8 px out (10 px in all; components.css:
+   the footer wordmark and the 04 route panels) get 13 px, so they keep the same 3 px of air from the header and the
+   foot mat (round 3, review R3V-04: the wordmark's ring ended 1.8 px into the mat, a route panel's 2 px under the
+   header). The route panels carry ids, so the rule is as specific as [id] and comes after it. */
+.wordmark,
+.route-panel {
+  scroll-margin-top: calc(var(--anchor-offset) + 13px);
+  scroll-margin-bottom: calc(var(--frame-foot) + min(var(--frame-foot), 13px));
+}
+
+/* ---- Typography ---- */
+h1, h2, h3, h4 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-weight: 500;
+  font-variation-settings: var(--fv-roman);
+  font-optical-sizing: auto;
+  letter-spacing: -.02em;
+  line-height: 1.02;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+/* The italic turn of phrase in every heading: Fraunces italic in --gilt-text. */
+h1 em, h2 em, h3 em, h4 em, .turn {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 400;
+  font-variation-settings: var(--fv-italic);
+  letter-spacing: -.01em;
+  color: var(--gilt-text);
+}
+
+h1 { font-size: var(--fs-h1); letter-spacing: -.028em; line-height: .96; }
+h2 { font-size: var(--fs-h2); letter-spacing: -.024em; line-height: 1; }
+h3 { font-size: var(--fs-h3); }
+h4 { font-size: 24px; }
+
+strong, b { font-weight: 600; }
+
+p { text-wrap: pretty; }
+
+/* DM Mono labels: small uppercase, tracked (never sage). */
+.mono,
+.mono-label {
+  font-family: var(--f-mono);
+  font-size: var(--fs-mono);
+  font-weight: 400;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection { background: var(--ink); color: var(--paper); }
+
+/* ---- Focus: 2 px --focus outline, 3 px offset, never removed (spec 6.5) ---- */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* ---- Skip link: first in the tab order ---- */
+.skip-link {
+  position: fixed;
+  left: calc(var(--frame) + 12px);
+  top: calc(var(--header-top) + 10px);
+  z-index: calc(var(--z-menu) + 1);
+  padding: 12px 18px;
+  min-height: 44px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--f-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform .2s var(--ease);
+}
+.skip-link:focus-visible { transform: none; }
+
+/* ---- Visually hidden, still read ---- */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ---- Reduced motion: no smooth anything ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* ...except the theme crossfade, which stays at 200 ms (spec 5.4). */
+  :root { transition-duration: 200ms !important; }
+}

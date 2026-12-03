@@ -1,0 +1,671 @@
+/* ==========================================================================
+   layout.css: fixed layers, sheet frame, header, menu, the 12-column grid,
+   sections (sheets), plates, panels and the three layout modes (spec 5.1).
+
+   Modes (kept in step with core/camera-rig.js layoutMode(), which core/scroll.js and main.js use, and with the
+   queries in components.css, fallback.css, ui/header.js and ui/sky-controls.js):
+     wide    width >= 1200
+     medium  768 <= width < 1200, aspect >= 1 and height >= 500
+     narrow  otherwise (phones in either orientation, portrait tablets; review resp-02: a landscape phone 768-1199
+             wide but under 500 tall got the medium layout, with the CTAs below the fold)
+   Base rules are the wide layout; medium and narrow override at the end.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Fixed layers (z-index stack, spec 7.1)
+   -------------------------------------------------------------------------- */
+
+/* The poster under the canvas: paper with the hero's horizon line at 78 %. */
+.world-poster {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-poster);
+  pointer-events: none;
+  background: var(--paper);
+}
+.world-poster::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 78%;
+  height: 1.25px;
+  background: var(--ink-hair);
+}
+/* Azimuth ticks hang below the rule like a ruler edge. */
+.world-poster::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(78% + 1px);
+  height: 14px;
+  opacity: .55;
+  background:
+    repeating-linear-gradient(90deg, var(--ink-hair) 0 1px, transparent 1px 120px) 0 0 / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--ink-hair) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat;
+  background-position: 50% 0, 50% 0;
+}
+/* When the first-load intro will play (decided before first paint by the head script), the poster holds no rule: the
+   intro draws the horizon outward from E, so a rule painted first would vanish and redraw. main.js removes the class
+   whenever the intro will not play, once it has played or was skipped, and when the 3D does not come or goes. */
+:root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::before,
+:root.intro-planned:not(.no-webgl):not(.plain-map) .world-poster::after { opacity: 0; }
+
+#world {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  z-index: var(--z-world);
+  pointer-events: none;
+  display: block;
+  opacity: 0;
+  transition: opacity .4s linear;
+}
+/* main.js adds .world-ready after the first frame: the canvas fades in over 400 ms. */
+.world-ready #world { opacity: 1; }
+/* The 250 ms sheet turn under reduced motion (spec 3.1): 120 ms out, 130 ms in. */
+.world-ready #world.is-turning { opacity: 0; transition-duration: 120ms; }
+@media (prefers-reduced-motion: reduce) {
+  /* base.css cuts every transition to .001 ms here; the sheet-turn dip keeps its 120 ms out / 130 ms in fade. */
+  .world-ready #world { transition-duration: 130ms !important; }
+  .world-ready #world.is-turning { transition-duration: 120ms !important; }
+}
+
+.world-labels {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-labels);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   The sheet frame: neatline inset 12 px, survey ticks outside it,
+   coordinates and clock on the bottom edge.
+   -------------------------------------------------------------------------- */
+/* The mats: opaque paper in the sheet's four margins, so it reads as a printed survey sheet: the map (the 3D and the
+   copy) ends at the neatline on every side, scrolled copy never shows sliced in a margin, and the frame's chrome never
+   draws over it (review art-09, int-13; round 2: the foot band once ran 12 px past the neatline into the map, and the
+   side margins showed the map and the pine panels). The top mat runs from the viewport's top edge down to the header
+   and the frame (--header-top). The bottom mat is the sheet's foot margin (--frame-foot, tokens.css): from the
+   viewport's bottom edge up to the bottom neatline, which is its top edge; the bottom tick ruler and the two chips sit
+   in it, below the neatline, as the imprint does on a survey sheet, and copy scrolls under it as it does under the
+   header. The side mats are the frame's 12 px margins (--frame), the side tick rulers drawn on them. All four lie
+   under the sheet frame (z 19), whose rulers and chips stay drawn on them, and above main. They are painted in
+   --paper, so they follow the theme's paper transition; on the pine 06 panel and the footer they are paper too, as
+   the header is. One fixed element paints the four strips, so the compositor never sees an opaque full-width box over
+   the canvas (headless Chromium culled a mirrored band at the canvas's other edge under one: see the narrow header).
+   In the narrow layout --frame and --frame-foot are 0, so only the safe-area inset above the header remains (0 on
+   most screens). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-frame) - 1);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--paper), var(--paper)) 0 0 / 100% var(--header-top) no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 0 100% / 100% var(--frame-foot) no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 0 0 / var(--frame) 100% no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 100% 0 / var(--frame) 100% no-repeat;
+}
+
+/* The bottom neatline is the foot mat's top edge (bottom: --frame-foot). */
+.sheet-frame {
+  position: fixed;
+  top: var(--header-top);
+  left: var(--frame);
+  right: var(--frame);
+  bottom: var(--frame-foot);
+  z-index: var(--z-frame);
+  pointer-events: none;
+  border: 1px solid var(--rule);
+}
+.sheet-frame::before,
+.sheet-frame::after,
+.frame-edge {
+  content: "";
+  position: absolute;
+}
+/* Horizontal ticks: minor every 40 px, major every 200 px. */
+.sheet-frame::before,
+.sheet-frame::after {
+  left: 0;
+  right: 0;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px var(--tick)) 0 0 / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--label) 0 1px, transparent 1px calc(var(--tick) * 5)) 0 0 / 100% 9px no-repeat;
+  opacity: .9;
+}
+.sheet-frame::before { top: -11px; transform: scaleY(-1); }
+.sheet-frame::after { bottom: -11px; }
+.frame-edge {
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background:
+    repeating-linear-gradient(180deg, var(--rule) 0 1px, transparent 1px var(--tick)) 0 0 / 6px 100% no-repeat,
+    repeating-linear-gradient(180deg, var(--label) 0 1px, transparent 1px calc(var(--tick) * 5)) 0 0 / 9px 100% no-repeat;
+  opacity: .9;
+}
+.frame-edge--l { left: -11px; transform: scaleX(-1); }
+.frame-edge--r { right: -11px; }
+
+/* The chips sit in the foot margin just below the neatline, above the tick strip (::after), so no tick runs through
+   their letters (review art-09). */
+.frame-label {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 5px);
+  padding: 0 8px;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--label);
+  background: var(--paper);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.frame-label--coords { left: 28px; }
+.frame-label--clock { right: 28px; }
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.site-header {
+  position: fixed;
+  top: var(--header-top);
+  left: var(--frame);
+  right: var(--frame);
+  z-index: var(--z-header);
+  height: var(--header-h);
+  /* Content aligns with the 12-column grid of the sheets below. */
+  padding-inline: calc(max(var(--margin), (100% - var(--max)) / 2) - var(--frame));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: clamp(20px, 2.4vw, 40px);
+  /* Opaque paper, like the sheet it heads: no glass (review art-09: 90 % paper plus a blur read as frosted grey over
+     the pine panels). */
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* --------------------------------------------------------------------------
+   Menu overlay (narrow only; opened by ui/header.js removing [hidden])
+   -------------------------------------------------------------------------- */
+.site-menu {
+  position: fixed;
+  top: calc(var(--header-top) + var(--header-h));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-menu);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 32px;
+  padding: 24px var(--margin) calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--pine);
+  color: var(--ivory);
+  --ink: #F4EFE4;
+  --label: #BFD0C6;
+  --focus: #C9A14B;
+  --paper: #143D31;
+}
+
+/* --------------------------------------------------------------------------
+   Main, the 12-column grid and the sheets
+   -------------------------------------------------------------------------- */
+main {
+  position: relative;
+  z-index: var(--z-main);
+  display: block;
+}
+
+.sheet-inner {
+  position: relative;
+  width: min(var(--max), 100% - 2 * var(--margin));
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-content: start;
+}
+
+.sheet {
+  --copy: 1 / 7;                    /* sky sections: columns 1-6 */
+  position: relative;
+  min-height: 100vh;
+  padding-block: var(--sheet-pad-top) var(--sheet-pad-bottom);
+}
+/* 04: room after the last leg card, so Keep is signed and the route loops back to Survey before the turn to 05
+   takes the last 0.6 vh of the section (spec 3.1, 3.8). The narrow layout resets the padding (its copy panels cover
+   the canvas while the camera turns), and the fallbacks set their own. */
+.sheet--method { padding-bottom: calc(var(--sheet-pad-bottom) + 45vh); }
+/* Instrument sections use the narrower copy column (1-5). */
+.sheet--terrain,
+.sheet--method,
+.sheet--survey,
+.sheet--about { --copy: 1 / 6; }
+.sheet--manifesto { --copy: 1 / 8; }
+
+.sheet-inner > .sec-head { grid-column: var(--copy); }
+
+/* Everything after the heading sits on the same grid (subgrid), so each
+   block can take its own columns; in narrow mode it becomes one opaque panel. */
+.sec-body {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: clamp(36px, 4.2vw, 64px);
+  align-content: start;
+}
+.sec-body > * { grid-column: var(--copy); min-width: 0; }
+
+/* Plates: transparent figure frames that only exist in narrow mode. They stay
+   in flow (zero height) elsewhere, so their tops are still measurable. */
+.plate {
+  display: block;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---- Sheet 01: the hero ---- */
+.sheet--hero {
+  min-height: 100vh;
+  min-height: 100lvh;
+  padding: 0;
+}
+.hero-inner {
+  min-height: inherit;
+  grid-template-rows: auto 1fr;
+  padding-top: calc(var(--header-top) + var(--header-h) + clamp(48px, 9.5vh, 120px));
+}
+.hero-copy { grid-column: 1 / 7; grid-row: 1; align-self: start; }
+/* The drag surface for "Turn the sky": the right half of the hero, above the ground. */
+.sky-drag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 22%;
+  left: 50%;
+  z-index: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.sky-drag:active { cursor: grabbing; }
+.hero-inner { z-index: 1; pointer-events: none; }
+.hero-inner > * { pointer-events: auto; }
+/* The open sky panel (a bottom sheet on narrow) must stack above the legend strip that follows the hero. */
+.hero-inner:has(.sky-panel[open]) { z-index: 5; }
+/* The sky note sits on the left just above the horizon, 23vh above the hero's foot (spec 3.3). It lives in the hero
+   grid's second row, pushed to the row's end by that bottom margin, so whenever the copy is taller than the room above
+   it (short windows, 200 % zoom, text spacing) it drops below the buttons, 28 px under them, and the hero grows,
+   instead of being drawn over them (review a11y-02, resp-01). It is text only and never takes a click. A calm rect
+   (data-calm) quiets the sky behind it (review art-03). */
+.hero-inner > .sky-note {
+  grid-column: 1 / 7;
+  grid-row: 2;
+  align-self: end;
+  justify-self: start;
+  margin: 28px 0 23vh;
+  margin-bottom: 23lvh;
+  pointer-events: none;
+}
+.sky-panel {
+  position: absolute;
+  right: 0;
+  bottom: max(24px, 6vh);
+  z-index: 2;
+}
+/* The drag hint sits on the right, over the drag surface, its foot level with the note's: 23lvh above the foot of a
+   one-viewport hero, i.e. 77lvh from the page top, just above the horizon (78 %). Placed from the top, so it stays by
+   the horizon when a short window grows the hero. */
+.hero-inner > .sky-hint {
+  position: absolute;
+  right: 0;
+  top: 77vh;
+  top: 77lvh;
+  transform: translateY(-100%);
+}
+.hero-sky { display: none; }
+
+/* ---- Manifesto ---- */
+.sheet--manifesto .sheet-inner { row-gap: clamp(48px, 7vh, 88px); }
+.manifesto-text { grid-column: var(--copy); }
+.name-note { grid-column: 1 / 7; }
+
+/* ---- 05 Field notes ---- */
+.sheet--notes .sheet-inner > .sec-head { grid-column: 1 / 9; }
+.sheet--notes .numbers { grid-column: 1 / 10; }
+.sheet--notes .cases { grid-column: 1 / -1; }
+.sheet--notes .note { grid-column: 1 / 9; }
+
+/* ---- 06 Charted: full-bleed pine panel ---- */
+/* The scene paints local night inside the panel's pine rect, inset 24 px and feathered 24 px (spec 3.10, Appendix A:
+   the inset hides a frame of scroll lag). By day that 48 px edge let 6 % of the ivory sky through the 94 % pine as a
+   lighter band, so an opaque inset shadow in the panel's colour over local night covers it, under the content
+   (review art-05). 06 is full bleed: its side edges lie past the canvas, so only the top and bottom need it. */
+.sheet--pine {
+  background: var(--pine-panel);
+  box-shadow: inset 0 48px 0 0 var(--pine-panel-edge), inset 0 -48px 0 0 var(--pine-panel-edge);
+  color: var(--ink);
+}
+/* 06 is the day visitor's one window onto the night sky (spec 3.10: the real night sky glimmers through the pine). At
+   94 % its stars and figures sat within 1-3 levels of the pine, a flat block (review art-13), so 06 alone lets about
+   14 % through; 09's form panel stays at 94 %. Its opaque edge takes this interior's colour (0.86 pine over local
+   night) instead of --pine-panel-edge, or the 48 px band would read as a seam. prefers-contrast and the fallbacks set
+   opaque pine (components.css, fallback.css). */
+.sheet--clients {
+  background: rgba(20, 61, 49, .86);
+  box-shadow: inset 0 48px 0 0 #133A2F, inset 0 -48px 0 0 #133A2F;
+}
+.sheet--clients .sheet-inner > .sec-head,
+.sheet--clients .lede { grid-column: 1 / 8; }
+.sheet--clients .logo-grid,
+.sheet--clients .clients-foot { grid-column: 1 / -1; }
+
+/* ---- 07 and 08: figures for the fallbacks live in columns 7-12 ---- */
+.survey-figure,
+.about-figure { display: none; }
+.sheet--about .principles { grid-column: 1 / 7; }
+
+/* ---- 09 Coordinates: a pine panel over columns 1-7 ---- */
+.sheet--contact .contact-panel { grid-column: 1 / 8; }
+
+/* ---- 08: the rose drag handle (positioned every frame by ui/rose-drag.js) ---- */
+.rose-handle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: var(--z-drag);
+  touch-action: pan-y;
+  cursor: grab;
+  border-radius: 50%;
+}
+.rose-handle:active { cursor: grabbing; }
+
+/* The figure answers back (spec 4 #15): ui/figure-pointer.js sets html.figure-hit while the pointer is on a 03 marker,
+   an 04 waypoint or an 07 hill; the section under the pointer inherits the cursor. */
+:root.figure-hit { cursor: pointer; }
+
+/* --------------------------------------------------------------------------
+   Footer: pine-deep in both themes, three bands
+   -------------------------------------------------------------------------- */
+.site-footer {
+  position: relative;
+  z-index: var(--z-main);
+  min-height: 60vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  color: var(--ink);
+  --paper: #0E2B23;
+  --paper-2: #123529;
+}
+.footer-band--links,
+.footer-band--legal { background: var(--pine-deep); }
+/* Band 2 lets the scene through (flat pine-deep there) once the world is live;
+   until then, and in every fallback, it is opaque. */
+.footer-band--mark { background: var(--pine-deep); }
+.world-ready .footer-band--mark { background: transparent; }
+
+.footer-links-inner { padding-block: clamp(56px, 8vh, 96px) clamp(40px, 6vh, 64px); align-items: start; }
+.footer-sign { grid-column: 1 / 5; }
+.footer-nav { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+.footer-mark-inner {
+  padding-block: clamp(24px, 5vh, 56px);
+  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: clamp(20px, 3vw, 48px);
+}
+/* The bottom padding clears the foot mat (body::before, --frame-foot) as well, so at the end of the page the switch keeps
+   40 px of pine above the paper band on wide and medium, as before the mat (round 3: 17 px were left); --frame-foot is
+   0 in the narrow layout, which keeps its 40 px. */
+.footer-legal-inner { padding-block: 32px calc(40px + var(--frame-foot) + env(safe-area-inset-bottom, 0px)); row-gap: 24px; align-items: end; }
+.legal { grid-column: 1 / 8; }
+.footer-end { grid-column: 8 / -1; justify-self: end; }
+
+/* ==========================================================================
+   Medium: 768 <= width < 1200, aspect >= 1, height >= 500. Copy in columns 1-7.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1199.98px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
+  .sheet,
+  .sheet--terrain,
+  .sheet--method,
+  .sheet--survey,
+  .sheet--about,
+  .sheet--manifesto { --copy: 1 / 8; }
+  .hero-copy { grid-column: 1 / 9; }
+  /* The medium hero lens (fov 46) puts the horizon at 75 % of the canvas: keep the note just above it, on one line,
+     and the drag hint level with it. */
+  .hero-inner > .sky-note { grid-column: 1 / -1; margin-bottom: 26vh; margin-bottom: 26lvh; }
+  .hero-inner > .sky-hint { top: 74vh; top: 74lvh; }
+  .name-note { grid-column: 1 / 8; }
+  .sheet--about .principles { grid-column: 1 / 8; }
+  .sheet--survey .survey-card { grid-column: 1 / 7; }   /* six columns on medium (spec 3.11) */
+  .sheet--notes .numbers { grid-column: 1 / -1; }
+  .sheet--notes .sheet-inner > .sec-head,
+  .sheet--clients .sheet-inner > .sec-head,
+  .sheet--clients .lede { grid-column: 1 / 9; }
+  .sheet--contact .contact-panel { grid-column: 1 / 8; }   /* medium copy in columns 1-7 (spec 5.1): clears the 09 rose */
+  .legal { grid-column: 1 / -1; }
+  .footer-end { grid-column: 1 / -1; justify-self: start; }
+
+  .site-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  /* The readout hangs below the header rule like a tab on the frame. */
+  .site-header .readout {
+    position: absolute;
+    top: 100%;
+    right: calc(max(var(--margin), (100% - var(--max)) / 2) - var(--frame));
+  }
+  /* The tab reaches 27 px below the header's foot (107 px), so anchors and focus scrolling (base.css) clear it, with
+     the same 8 px of air the 88 px leave under the header on wide: 115 px, focus 123 px (round 3: a focused
+     sky-panel summary sat 10 px under the tab's right end). */
+  :root { --anchor-offset: calc(var(--header-top) + var(--header-h) + 27px + 8px); }
+}
+
+/* ==========================================================================
+   Short wide and medium windows (laptops at 1366 × 768, 1280 × 720, 1024 × 600)
+   ========================================================================== */
+/* Under 820 px tall: less air above the kicker, so the copy, the note above the horizon and the panel still fit in
+   one viewport (review a11y-02). The narrow block below sets its own padding. */
+@media (min-width: 768px) and (max-height: 820px) {
+  .hero-inner { padding-top: calc(var(--header-top) + var(--header-h) + clamp(24px, 4vh, 120px)); }
+}
+/* Under 720 px tall the note gives up its place above the horizon and follows the buttons, 20 px under them, so the
+   hero stays one viewport tall and the panel stays on screen (review resp-01). */
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) and (max-height: 719.98px) {
+  .hero-inner > .sky-note { align-self: start; margin: 20px 0 0; }
+}
+
+/* ==========================================================================
+   Narrow: phones (either orientation) and portrait tablets. Single column,
+   16 px gutters (growing to 40 px from 600 px wide, below), no frame, no
+   readout; "figure between texts" with plates (spec 5.1).
+   ========================================================================== */
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
+  :root {
+    --frame: 0px;
+    --frame-foot: 0px;
+    --margin: 16px;
+    --header-h: 60px;
+    --anchor-offset: 72px;
+  }
+
+  .sheet-frame { display: none; }
+
+  /* The paper stops at the padding box, where the bottom rule takes over: it looks the same, but the header is no longer
+     a full-width box with an opaque background over the canvas. Under one, Chromium's compositor (seen in headless
+     captures) left a header-high band at the canvas's foot undrawn, so the poster showed through there, inside the
+     pine panels and the plates (06, 09, 02 and 07 by day). 99.5 % paper also cured it but let the copy behind the
+     header through as a one-level ghost. Wide and medium are not affected: their header is inset by the frame. */
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: var(--margin);
+    background-clip: padding-box;
+  }
+
+  .sheet-inner { grid-template-columns: minmax(0, 1fr); }
+  /* One column: every placement collapses to it (no implicit columns). */
+  .sheet,
+  .sheet--terrain,
+  .sheet--method,
+  .sheet--survey,
+  .sheet--about,
+  .sheet--manifesto { --copy: 1 / -1; }
+  .sheet-inner > .sec-head,
+  .sheet--notes .sheet-inner > .sec-head,
+  .sheet--clients .sheet-inner > .sec-head,
+  .hero-copy,
+  .name-note,
+  .sheet--contact .contact-panel,
+  .sheet-inner > *,
+  .sec-body > *,
+  .sheet--notes .numbers,
+  .sheet--notes .cases,
+  .sheet--notes .note,
+  .sheet--clients .logo-grid,
+  .sheet--clients .clients-foot,
+  .sheet--clients .lede,
+  .sheet--about .principles { grid-column: 1 / -1; }
+
+  .sheet {
+    min-height: 0;
+    padding-block: 0;
+  }
+  /* Sections without a plate (05, 06) start with ordinary space. */
+  .sheet--notes,
+  .sheet--clients { padding-top: 72px; }
+
+  /* The plate: a transparent window onto the 3D figure, the section's anchor. */
+  .plate {
+    height: 52vh;
+    height: 52svh;
+    visibility: visible;
+  }
+
+  /* Kicker and heading sit at the bottom of the plate, over a calm rect. */
+  .sheet-inner > .sec-head { padding-top: 22px; margin-bottom: 0; }
+
+  /* The copy follows on an opaque text panel (--paper at .97). */
+  .sec-body {
+    display: block;
+    margin-inline: calc(-1 * var(--margin));
+    padding: 28px var(--margin) 72px;
+    background: color-mix(in srgb, var(--paper) 97%, transparent);
+  }
+  .sec-body > * + * { margin-top: 40px; }
+  .sheet--pine .sec-body { background: transparent; }
+
+  .sheet--manifesto .sheet-inner {
+    display: block;
+    margin-inline: 0;
+    width: auto;
+    padding: 28px var(--margin) 72px;
+    background: color-mix(in srgb, var(--paper) 97%, transparent);
+  }
+  .sheet--manifesto .name-note { margin-top: 40px; }
+
+  /* Hero: H1 at the top over a strong calm rect, a band of open sky below the buttons, then the note just above the
+     horizon and the "Turn the sky" chip on the ground band (review art-08: the phone's first screen showed no sky).
+     The narrow hero lens puts the horizon at --hero-horizon of the canvas height (core/camera-rig.js, station 01:
+     sy 0.58 + tan 14.5° / (2 tan 29°) = 0.813). The note is in the flow, pushed down by margin-top: auto, so a short
+     screen (a landscape phone, 200 % zoom) puts it below the buttons and grows the hero instead of drawing it over the
+     H1 (review resp-03); the least gap is the copy's bottom margin, so neither calm rect grows into the open band. The
+     bottom padding holds the absolute chip (24 px + 46 px + a 12 px gap, also the floor) and lifts the note's foot to
+     30 px above the horizon, clear of the cardinal E over the horizon mark: 100svh - 81.3lvh + 30px from the hero's
+     foot. The chip stays absolute, so the hero does not reflow when the open panel turns into a fixed sheet. */
+  .hero-inner {
+    --hero-horizon: .813;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-top: calc(var(--header-top) + var(--header-h) + 32px);
+    padding-bottom: 82px;
+    padding-bottom: max(82px, calc(100svh - var(--hero-horizon) * 100lvh + 30px));
+  }
+  #hero-title { font-size: clamp(40px, 11vw, 48px); }
+  /* The drag surface spans the hero; the copy column (above it, pointer-events: auto) keeps its own presses, so the
+     sky turns from the open band just below the buttons down to the chip. */
+  .sky-drag { left: 0; top: 0; bottom: 96px; }
+  /* While the sky sheet is open (html.sky-open, ui/sky-controls.js) the hero copy steps back to a ghost, gives up its
+     calm rect (core/scroll.js) and its pointer events, and the whole hero above the sheet turns the sky (review int-02).
+     The 2D fallback keeps its copy: the planisphere sits below it, in the page flow. */
+  .hero-copy { transition: opacity .3s var(--ease); }
+  :root.sky-open:not(.no-webgl):not(.plain-map):not(.world-lost) .hero-copy { opacity: .15; pointer-events: none; }
+  :root.sky-open .sky-drag { top: 0; bottom: 0; }
+  .hero-inner > .hero-copy { margin-bottom: 24px; }
+  .hero-inner > .sky-note {
+    align-self: auto;
+    margin: auto 0 0;
+  }
+  /* The drag hint in the open band (review art-11): centred between the buttons and the note by its auto margins, the
+     note then 12 px under it at the least, so a short screen stacks copy, hint and note instead of overlapping them. */
+  .hero-inner > .sky-hint {
+    position: static;
+    transform: none;
+    align-self: center;
+    margin: auto 0;
+  }
+  .hero-inner > .sky-hint + .sky-note { margin-top: 12px; }
+  .sky-panel {
+    position: absolute;
+    left: 0;
+    right: auto;
+    bottom: 24px;
+  }
+
+  /* 09: the pine panel runs edge to edge after its plate. */
+  .sheet--contact .contact-panel { margin-inline: calc(-1 * var(--margin)); }
+  /* 09's anchor lands its plate where the narrow 09 lens centres the rose (core/camera-rig.js narrow09Sy: plate top =
+     (sy - 0.21) × the canvas height = 128 px, at least 11 % and at most 21 % of it), not at the 72 px anchor offset,
+     which left the rose's near tip about 30 px inside the opaque pine panel (review resp-13). */
+  #contact { scroll-margin-top: max(var(--anchor-offset), clamp(11lvh, 128px, 21lvh)); }
+
+  .footer-links-inner { row-gap: 32px; }
+  .footer-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+  .footer-mark-inner { grid-template-columns: minmax(0, 1fr); row-gap: 20px; justify-items: start; }
+  .footer-end { justify-self: start; }
+}
+/* Narrow at 600 px and wider (portrait tablets, landscape phones): the gutters grow with the width, up to 40 px, so a
+   768 or 1024 px portrait tablet no longer reads as a stretched phone with 16 px edges (review resp-14). The same
+   three narrow conditions as above, each from 600 px; components.css pairs the logo grid and the principles there. */
+@media (min-width: 600px) and (max-width: 767.98px), (min-width: 600px) and (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (min-width: 600px) and (max-width: 1199.98px) and (max-height: 499.98px) {
+  :root { --margin: clamp(16px, 4vw, 40px); }
+}
+
+/* ==========================================================================
+   privacy.html: one plain sheet in the same type and colours
+   ========================================================================== */
+/* Two auto columns pushed apart: the brand keeps its own width, so at 320 px the button wraps to two lines beside the
+   wordmark instead of covering it (a 1fr brand cell shrank to 62 px under the nowrap button; review resp-08). */
+.doc-header { grid-template-columns: auto auto; justify-content: space-between; column-gap: 12px; }
+/* Scoped to the header: components.css loads later, so a bare .doc-back lost to .btn's 48 px and 14 px 22 px. The same
+   size as the home page's header CTA. */
+.doc-header .doc-back { min-height: 44px; padding: 12px 18px; }
+.doc-sheet { min-height: 0; }
+.doc-sheet .sheet-inner > .doc-head { grid-column: 1 / 9; margin-bottom: 32px; }
+.doc-head h1 { font-size: clamp(44px, 6vw, 88px); }
+.doc-body { grid-column: 1 / 8; display: grid; gap: 14px; justify-items: start; }
+.doc-body h2 { margin-top: 30px; font-size: clamp(24px, 2vw, 30px); }
+.doc-body p:not(.lede):not(.mono-label) { color: var(--ink-2); max-width: 62ch; }
+.doc-updated { margin-top: 36px; }
+.doc-footer { min-height: 0; }
+@media (max-width: 767.98px), (max-width: 1199.98px) and (max-aspect-ratio: 999/1000), (max-width: 1199.98px) and (max-height: 499.98px) {
+  .doc-sheet { padding-block: 112px 72px; }
+  /* Slimmer padding, so the two-line button (narrow .btn wraps) stays inside the 60 px header. */
+  .doc-header .doc-back { padding-inline: 14px; padding-block: 8px; }
+}

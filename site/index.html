@@ -1,0 +1,1447 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anduril · Know the ground before you change it</title>
+<meta name="description" content="Anduril is an independent, founder-led consultancy for digital transformation, CRM, data and custom software. Know the ground before you change it: we chart your systems before we change them. Transformation, mapped.">
+<meta name="theme-color" content="#F4EFE4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E2B23" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Anduril · Know the ground before you change it">
+<meta property="og:description" content="Digital transformation, CRM, data and custom software. Transformation, mapped.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Anduril">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Before launch (README, "Before launch"): these need the absolute production URL, so add them once the domain is
+     known: <link rel="canonical" href="https://<domain>/">, <meta property="og:url" content="https://<domain>/">,
+     <meta property="og:image" content="https://<domain>/og-image.png"> with og:image:width 1200, og:image:height 630
+     and og:image:alt (public/og-image.png is the hero at reference sky A). -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<!-- Before any CSS: theme, plain map, js flag and the WebGL2 probe (spec 7.7, 5.3 step 1). -->
+<script>
+  (function (d, w) {
+    var h = d.documentElement, cl = h.classList;
+    cl.remove('no-js');
+    cl.add('js');
+
+    // Theme: stored choice (light/dark, or the day/night aliases), else the system preference.
+    var t = null;
+    try { t = w.localStorage.getItem('anduril-theme'); } catch (e) {}
+    if (t === 'day') t = 'light';
+    else if (t === 'night') t = 'dark';
+    if (t !== 'light' && t !== 'dark') {
+      t = (w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    h.setAttribute('data-theme', t);
+
+    // Plain map: the footer switch (stored) or ?plain in the URL.
+    var plain = false;
+    try {
+      var p = w.localStorage.getItem('anduril-plain-map');
+      plain = p === '1' || p === 'true' || p === 'on';
+    } catch (e) {}
+    try {
+      var q = new URLSearchParams(w.location.search);
+      if (q.has('plain')) plain = !/^(0|false|off)$/i.test(q.get('plain') || '');
+    } catch (e) {}
+    if (plain) cl.add('plain-map');
+
+    // WebGL2 probe; the probe context is released at once. After two context losses in this session (counted by
+    // world/index.js under STORAGE.glLosses) the fallback is permanent (spec 2.3): skip the probe, so a reload keeps
+    // the planisphere from first paint instead of rebuilding a world that already failed twice (review perf-07).
+    var ok = false, losses = 0;
+    try { losses = +w.sessionStorage.getItem('anduril-gl-losses') || 0; } catch (e) {}
+    if (losses < 2) try {
+      var c = d.createElement('canvas');
+      var gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+      if (gl) {
+        ok = true;
+        var lose = gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      }
+    } catch (e) {}
+    if (!ok) cl.add('no-webgl');
+
+    // First-load intro (once per session, from the hero, motion allowed): decided before first paint, so the poster
+    // never paints a horizon rule that the intro would erase and redraw from E. main.js removes the class whenever
+    // the intro will not play, once it has played or was skipped, and when the 3D does not come, so the rule returns.
+    try {
+      var calm = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var seen = false;
+      try { seen = w.sessionStorage.getItem('anduril-intro') === '1'; } catch (e) {}
+      var hash = w.location.hash;
+      if (!plain && ok && !calm && !seen && (!hash || hash === '#top')) cl.add('intro-planned');
+    } catch (e) {}
+
+    // The hero's drag hint shows until the visitor first turns the sky in this session (ui/sky-controls.js).
+    try { if (w.sessionStorage.getItem('anduril-sky-hint') === '1') cl.add('sky-hint-used'); } catch (e) {}
+  })(document, window);
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+
+<link rel="stylesheet" href="/src/styles/tokens.css">
+<link rel="stylesheet" href="/src/styles/base.css">
+<link rel="stylesheet" href="/src/styles/layout.css">
+<link rel="stylesheet" href="/src/styles/components.css">
+<link rel="stylesheet" href="/src/styles/fallback.css">
+<link rel="stylesheet" href="/src/styles/print.css">
+
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- ====================================================================
+     Symbols: the six legend symbols, the rose, and a few interface icons.
+     ==================================================================== -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <!-- The rose: eight points, the west point longer and lit in gilt. -->
+  <symbol id="rose" viewBox="0 0 100 100">
+    <g fill="currentColor"><path d="M66.97 66.97 L51.27 55.80 L50 50 L55.80 51.27 Z"/><path d="M33.03 66.97 L44.20 51.27 L50 50 L48.73 55.80 Z"/><path d="M33.03 33.03 L48.73 44.20 L50 50 L44.20 48.73 Z"/><path d="M66.97 33.03 L55.80 48.73 L50 50 L51.27 44.20 Z"/><path d="M50.00 12.00 L55.60 43.00 L50 50 L44.40 43.00 Z"/><path d="M88.00 50.00 L57.00 55.60 L50 50 L57.00 44.40 Z"/><path d="M50.00 88.00 L44.40 57.00 L50 50 L55.60 57.00 Z"/></g>
+    <path d="M1.00 50.00 L43.00 43.80 L50 50 L43.00 56.20 Z" fill="#C9A14B"/>
+  </symbol>
+  <!-- Legend symbols, one per service -->
+  <symbol id="s-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="currentColor"/></symbol>
+  <symbol id="s-ring" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+  <symbol id="s-square" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></symbol>
+  <symbol id="s-x" viewBox="0 0 14 14"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="s-tri" viewBox="0 0 14 14"><path d="M7 2l5.5 10h-11z" fill="currentColor"/></symbol>
+  <symbol id="s-target" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="7" r="1.8" fill="currentColor"/></symbol>
+  <!-- Interface icons -->
+  <symbol id="i-arrow" viewBox="0 0 14 14"><path d="M2.5 11.5 11.5 2.5M4.5 2.5h7v7" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 14 14"><path d="M7 2v10M2.5 7.5 7 12l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M14 2.5A9.5 9.5 0 1 0 21.5 13 8 8 0 0 1 14 2.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-dial" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="9"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21"/><path d="M12 12l2.6 2.6" stroke-linecap="round"/></g><path d="M12 12 8.2 8.2" stroke="#C9A14B" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-back" viewBox="0 0 14 14"><path d="M2.5 7a4.5 4.5 0 1 0 1.3-3.2M2.5 1.5v2.8h2.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 14 14"><path d="M11.5 7a4.5 4.5 0 1 1-1.3-3.2M11.5 1.5v2.8H8.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 14 14"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="7" cy="7" r="3.6"/><path d="M7 .8v2.6M7 10.6v2.6M.8 7h2.6M10.6 7h2.6"/></g><circle cx="7" cy="7" r="1.1" fill="currentColor"/></symbol>
+</svg>
+
+<!-- ====================================================================
+     Fixed layers (spec 7.7). The canvas and everything drawn for the 3D
+     world is aria-hidden; nothing essential lives only there.
+     ==================================================================== -->
+<div class="world-poster" aria-hidden="true"></div>
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="world-labels" class="world-labels" aria-hidden="true"></div>
+<div class="sheet-frame" aria-hidden="true">
+  <span class="frame-edge frame-edge--l"></span>
+  <span class="frame-edge frame-edge--r"></span>
+  <span id="frame-coords" class="frame-label frame-label--coords">Westward survey · Sheet 01 of 09</span>
+  <span id="frame-clock" class="frame-label frame-label--clock">--:--</span>
+</div>
+
+<!-- ====================================================================
+     Header
+     ==================================================================== -->
+<header class="site-header">
+  <a class="brand" href="#top">
+    <svg class="brand-rose" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#rose"/></svg>
+    <span class="brand-word">Anduril</span>
+  </a>
+  <nav class="primary-nav" aria-label="Primary">
+    <ul>
+      <li><a href="#services">Services</a></li>
+      <li><a href="#method">The method</a></li>
+      <li><a href="#field-notes">Field notes</a></li>
+      <li><a href="#clients">Clients</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </nav>
+  <p id="readout" class="readout" aria-hidden="true">SHEET 01 · 090.0° E</p>
+  <div class="header-actions">
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Night sky">
+      <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+      <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+    </button>
+    <a class="btn btn-solid header-cta" href="#contact">Book a survey</a>
+    <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+    <!-- JS off, narrow: the Menu button cannot open, so this link to the footer index stands in (fallback.css). -->
+    <a class="menu-link" href="#colophon">Index</a>
+  </div>
+</header>
+
+<nav id="site-menu" class="site-menu" aria-label="Sheets" data-lenis-prevent hidden>
+  <ol class="site-menu-list">
+    <li><a href="#top"><span class="site-menu-no">01</span>The sky</a></li>
+    <li><a href="#terrain"><span class="site-menu-no">02</span>Terrain</a></li>
+    <li><a href="#services"><span class="site-menu-no">03</span>Routes</a></li>
+    <li><a href="#method"><span class="site-menu-no">04</span>The method</a></li>
+    <li><a href="#field-notes"><span class="site-menu-no">05</span>Field notes</a></li>
+    <li><a href="#clients"><span class="site-menu-no">06</span>Charted</a></li>
+    <li><a href="#survey"><span class="site-menu-no">07</span>The free survey</a></li>
+    <li><a href="#about"><span class="site-menu-no">08</span>The map-maker</a></li>
+    <li><a href="#contact"><span class="site-menu-no">09</span>Coordinates</a></li>
+  </ol>
+  <div class="site-menu-foot">
+    <a class="btn btn-solid" href="#contact">Book a survey<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+    <p class="mono-label">Transformation, mapped.</p>
+  </div>
+</nav>
+
+<main id="main">
+
+  <!-- ==================================================================
+       Sheet 01 · The sky (station 01, facing E)
+       ================================================================== -->
+  <section id="top" class="sheet sheet--hero" data-station="0" data-sheet="01" data-sheet-name="The sky" aria-labelledby="hero-title">
+    <div class="sky-drag" aria-hidden="true"></div>
+    <div class="sheet-inner hero-inner">
+      <div class="hero-copy" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">Sheet 01</span> · Digital transformation · CRM · Data · Custom software</p>
+        <h1 id="hero-title">Know the ground <em>before you change it.</em></h1>
+        <div class="hero-actions">
+          <a class="btn btn-solid" href="#contact">Book a survey<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ruled" href="#field-notes">Read the field notes</a>
+        </div>
+      </div>
+
+      <!-- Fallback figure: the 2D planisphere (no WebGL / Plain map) or the static rose (no JS). -->
+      <figure class="hero-sky" aria-hidden="true">
+        <div class="planisphere">
+<!-- planisphere -->
+          <svg class="plan-form" viewBox="-280 -280 560 560" focusable="false">
+            <g class="plan-grid">
+              <circle class="plan-alt" r="138.6"/><circle class="plan-alt" r="64.3"/>
+              <path class="plan-cross" d="M0 -240V240M-240 0H240"/>
+            </g>
+            <circle class="plan-horizon" r="240"/>
+            <circle class="plan-ring" r="248"/><circle class="plan-ring" r="258"/>
+            <path class="plan-tick plan-tick--5" d="M22.5 -257L22.2 -254M44.8 -254.1L44.3 -251.1M88.2 -242.4L87.2 -239.6M109 -233.8L107.8 -231.1M148 -211.3L146.3 -208.9M165.8 -197.6L163.9 -195.3M197.6 -165.8L195.3 -163.9M211.3 -148L208.9 -146.3M233.8 -109L231.1 -107.8M242.4 -88.2L239.6 -87.2M254.1 -44.8L251.1 -44.3M257 -22.5L254 -22.2M257 22.5L254 22.2M254.1 44.8L251.1 44.3M242.4 88.2L239.6 87.2M233.8 109L231.1 107.8M211.3 148L208.9 146.3M197.6 165.8L195.3 163.9M165.8 197.6L163.9 195.3M148 211.3L146.3 208.9M109 233.8L107.8 231.1M88.2 242.4L87.2 239.6M44.8 254.1L44.3 251.1M22.5 257L22.2 254M-22.5 257L-22.2 254M-44.8 254.1L-44.3 251.1M-88.2 242.4L-87.2 239.6M-109 233.8L-107.8 231.1M-148 211.3L-146.3 208.9M-165.8 197.6L-163.9 195.3M-197.6 165.8L-195.3 163.9M-211.3 148L-208.9 146.3M-233.8 109L-231.1 107.8M-242.4 88.2L-239.6 87.2M-254.1 44.8L-251.1 44.3M-257 22.5L-254 22.2M-257 -22.5L-254 -22.2M-254.1 -44.8L-251.1 -44.3M-242.4 -88.2L-239.6 -87.2M-233.8 -109L-231.1 -107.8M-211.3 -148L-208.9 -146.3M-197.6 -165.8L-195.3 -163.9M-165.8 -197.6L-163.9 -195.3M-148 -211.3L-146.3 -208.9M-109 -233.8L-107.8 -231.1M-88.2 -242.4L-87.2 -239.6M-44.8 -254.1L-44.3 -251.1M-22.5 -257L-22.2 -254"/>
+            <path class="plan-tick plan-tick--15" d="M66.8 -249.2L65.5 -244.4M129 -223.4L126.5 -219.1M223.4 -129L219.1 -126.5M249.2 -66.8L244.4 -65.5M249.2 66.8L244.4 65.5M223.4 129L219.1 126.5M129 223.4L126.5 219.1M66.8 249.2L65.5 244.4M-66.8 249.2L-65.5 244.4M-129 223.4L-126.5 219.1M-223.4 129L-219.1 126.5M-249.2 66.8L-244.4 65.5M-249.2 -66.8L-244.4 -65.5M-223.4 -129L-219.1 -126.5M-129 -223.4L-126.5 -219.1M-66.8 -249.2L-65.5 -244.4"/>
+            <path class="plan-tick plan-tick--45" d="M182.4 -182.4L177.5 -177.5M182.4 182.4L177.5 177.5M-182.4 182.4L-177.5 177.5M-182.4 -182.4L-177.5 -177.5"/>
+            <path class="plan-tick plan-tick--90" d="M0 -258L0 -248M258 0L248 0M0 258L0 248M-258 0L-248 0"/>
+            <g class="plan-dirs"><text x="0" y="-270">N</text><text x="-270" y="0">E</text><text x="0" y="270">S</text><text class="plan-west" x="270" y="0">W</text></g>
+          </svg>
+<!-- /planisphere -->
+          <canvas id="sky-fallback" class="sky-fallback" width="480" height="480" aria-hidden="true"></canvas>
+          <picture class="hero-figure-frame">
+            <source srcset="/rose-mark-pine.svg" media="(prefers-color-scheme: dark)">
+            <img class="hero-figure" src="/rose-on-ivory.svg" alt="" width="240" height="240">
+          </picture>
+        </div>
+      </figure>
+
+      <!-- The drag cue for "Turn the sky" (review art-11): hidden once the sky has been turned in this session. -->
+      <p class="sky-hint" aria-hidden="true">Drag the sky · turn the hours</p>
+      <p class="sky-note" data-calm>The sky above the survey, <em>right now</em> · Transformation, <em>mapped.</em></p>
+
+      <details id="sky-panel" class="sky-panel">
+        <summary class="sky-summary">
+          <svg class="sky-summary-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-dial"/></svg>
+          <span class="sky-summary-wide"><span class="sky-summary-label">Celestial sheet</span> <b>Controls</b></span>
+          <span class="sky-summary-narrow">Turn the sky</span>
+          <span class="sky-summary-caret" aria-hidden="true"></span>
+        </summary>
+        <div class="sky-panel-body" role="group" aria-label="Sky chart controls" data-lenis-prevent>
+          <p id="sky-caption" class="sky-caption">The sky above you, now.</p>
+
+          <div class="sky-time">
+            <div class="sky-time-head">
+              <label class="mono-label" for="sky-time">Turn the sky</label>
+              <output id="sky-offset" class="sky-offset" for="sky-time" aria-live="off">Now</output>
+            </div>
+            <input id="sky-time" class="range" type="range" min="-168" max="168" step="1" value="0" aria-valuetext="Now">
+            <div class="sky-steps">
+              <button id="sky-back" class="chip" type="button" aria-label="One hour earlier"><svg class="i-step" aria-hidden="true" focusable="false"><use href="#i-back"/></svg>1 h</button>
+              <button id="sky-now" class="chip" type="button">Now</button>
+              <button id="sky-fwd" class="chip" type="button" aria-label="One hour later">1 h<svg class="i-step" aria-hidden="true" focusable="false"><use href="#i-fwd"/></svg></button>
+            </div>
+          </div>
+
+          <!-- Place and stars: always open on wide and medium (its summary hidden); folded in the compact narrow sheet. -->
+          <details id="sky-more" class="sky-more">
+            <summary class="sky-more-summary">Place and stars<span class="sky-more-caret" aria-hidden="true"></span></summary>
+            <div class="sky-more-body">
+              <form id="sky-place" class="sky-place">
+                <label class="sky-coord">
+                  <span class="mono-label" aria-hidden="true">Lat</span><span class="sr-only">Latitude</span>
+                  <input id="sky-lat" type="number" inputmode="decimal" step="0.01" min="-90" max="90" autocomplete="off">
+                </label>
+                <label class="sky-coord">
+                  <span class="mono-label" aria-hidden="true">Lon</span><span class="sr-only">Longitude</span>
+                  <input id="sky-lon" type="number" inputmode="decimal" step="0.01" min="-180" max="180" autocomplete="off">
+                </label>
+                <button class="chip chip--ink" type="submit">Chart</button>
+              </form>
+
+              <div class="sky-where">
+                <button id="sky-locate" class="chip" type="button"><svg class="i-step" aria-hidden="true" focusable="false"><use href="#i-locate"/></svg>Use my location</button>
+                <button id="sky-studio" class="chip" type="button" hidden>Studio sky</button>
+              </div>
+
+              <div class="sky-stars-block">
+                <p id="sky-stars-label" class="mono-label">Bright stars above you now</p>
+                <ul id="sky-stars" class="sky-stars" aria-labelledby="sky-stars-label"></ul>
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+    <p id="sky-announce" class="sr-only" aria-live="polite"></p>
+  </section>
+
+  <!-- ==================================================================
+       Legend strip: the capabilities as a slow marquee (no station)
+       ================================================================== -->
+  <div class="legend-strip">
+    <ul class="sr-only" aria-label="Capabilities">
+      <li>Digital transformation</li>
+      <li>Process design</li>
+      <li>CRM</li>
+      <li>Salesforce</li>
+      <li>Data platforms</li>
+      <li>Analytics &amp; BI</li>
+      <li>Integrations</li>
+      <li>Automation &amp; AI</li>
+      <li>Custom software</li>
+      <li>Web &amp; mobile apps</li>
+    </ul>
+    <div class="legend-viewport" aria-hidden="true">
+      <div class="legend-track">
+        <div class="legend-run">
+          <span class="legend-item"><svg class="sym"><use href="#s-dot"/></svg>Digital transformation</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-dot"/></svg>Process design</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-ring"/></svg>CRM</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-ring"/></svg>Salesforce</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-square"/></svg>Data platforms</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-square"/></svg>Analytics &amp; BI</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-tri"/></svg>Integrations</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-tri"/></svg>Automation &amp; AI</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-x"/></svg>Custom software</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-x"/></svg>Web &amp; mobile apps</span>
+        </div>
+        <div class="legend-run">
+          <span class="legend-item"><svg class="sym"><use href="#s-dot"/></svg>Digital transformation</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-dot"/></svg>Process design</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-ring"/></svg>CRM</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-ring"/></svg>Salesforce</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-square"/></svg>Data platforms</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-square"/></svg>Analytics &amp; BI</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-tri"/></svg>Integrations</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-tri"/></svg>Automation &amp; AI</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-x"/></svg>Custom software</span>
+          <span class="legend-item"><svg class="sym"><use href="#s-x"/></svg>Web &amp; mobile apps</span>
+        </div>
+      </div>
+    </div>
+    <button class="legend-pause" type="button" aria-pressed="false"><span class="legend-pause-text">Pause the legend</span></button>
+  </div>
+
+  <!-- ==================================================================
+       Manifesto and the note on the name (station 01b, facing E by S)
+       ================================================================== -->
+  <section id="manifesto" class="sheet sheet--manifesto" data-station="1" data-sheet="01" data-sheet-name="The ground">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <p class="manifesto-text" data-calm data-copy>Most companies' systems were never designed. They were <em>settled,</em> one tool, one spreadsheet and one integration at a time, by people who have since moved on. We are the people you call when nobody can draw the map any more: <em>we chart it before we change it.</em></p>
+      <div class="name-note" data-calm>
+        <svg class="name-rose" viewBox="0 0 100 100" role="img" aria-label="The Anduril compass rose, its west point in gilt"><use href="#rose"/></svg>
+        <p>Andúril is the name of the reforged sword in Tolkien's Middle-earth, "Flame of the West." Our compass rose points there: one long point, lit in gilt, the only flame the mark carries.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 02 · Terrain (station 02, facing ESE)
+       ================================================================== -->
+  <section id="terrain" class="sheet sheet--terrain" data-station="2" data-sheet="02" data-sheet-name="Terrain" aria-labelledby="terrain-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">02</span>Terrain</p>
+        <h2 id="terrain-title">Three signs the ground <em>has shifted.</em></h2>
+      </header>
+      <div class="sec-body">
+        <ol class="ledger" data-calm>
+          <li class="ledger-row">
+            <span class="ledger-no" aria-hidden="true">01</span>
+            <h3 class="ledger-title"><button class="symptom" type="button" aria-pressed="false" data-symptom="1">Reports nobody trusts</button></h3>
+            <p class="ledger-text">Revenue changes depending on which system you ask and who pulls the report. Leadership keeps a spreadsheet "just in case".</p>
+          </li>
+          <li class="ledger-row">
+            <span class="ledger-no" aria-hidden="true">02</span>
+            <h3 class="ledger-title"><button class="symptom" type="button" aria-pressed="false" data-symptom="2">Systems that disagree</button></h3>
+            <p class="ledger-text">CRM, ERP, billing and support each keep their own version of the customer. People copy data between them by hand.</p>
+          </li>
+          <li class="ledger-row">
+            <span class="ledger-no" aria-hidden="true">03</span>
+            <h3 class="ledger-title"><button class="symptom" type="button" aria-pressed="false" data-symptom="3">A roadmap that never starts</button></h3>
+            <p class="ledger-text">Every new request is a fire. The transformation stays on a slide because the backlog never ends.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 03 · Routes (station 03, facing SE)
+       ================================================================== -->
+  <section id="services" class="sheet sheet--routes" data-station="3" data-sheet="03" data-sheet-name="Routes" aria-labelledby="services-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">03</span>Routes</p>
+        <h2 id="services-title">Six routes, <em>one map.</em></h2>
+      </header>
+      <div class="sec-body">
+        <p class="lede" data-calm>Transformation, CRM, data and custom software planned as one route instead of four vendors. Fixed-scope where it can be, retained where it should be. Each service carries its legend symbol; open a row.</p>
+
+        <div class="route-rows" data-calm>
+          <details class="route-row" data-service="transform">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-dot"/></svg>
+              <h3 class="route-row-name" id="svc-transform">Digital transformation</h3>
+              <span class="route-row-when">When the process is the problem</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>Before any tool, the process. We map how work actually moves through the company, decide what to change first, and sequence the roadmap so each step pays for the next.</p>
+              <ul class="ruled-list">
+                <li>Process mapping with sales, service, finance and operations</li>
+                <li>Current systems map and target architecture</li>
+                <li>Prioritised, costed roadmap with early wins</li>
+                <li>Roadmap in 4 to 6 weeks, fixed price</li>
+              </ul>
+              <a class="link-arrow" href="#route-transform" aria-describedby="svc-transform">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+
+          <details class="route-row" data-service="crm">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-ring"/></svg>
+              <h3 class="route-row-name" id="svc-crm">CRM</h3>
+              <span class="route-row-when">Implementation, rescue, migration</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>A CRM designed around how your team sells and serves, not around a template. We implement Salesforce from a blank org, rescue orgs that grew without an owner, and migrate what is worth keeping from HubSpot, Dynamics, Zoho or spreadsheets.</p>
+              <ul class="ruled-list">
+                <li>Discovery workshops, object model, permissions</li>
+                <li>Org rescue: Workflow Rule and Process Builder migration to Flow</li>
+                <li>Migration rehearsal before cutover, 30-day hypercare</li>
+                <li>8 to 16 weeks to go-live, fixed price after Chart</li>
+              </ul>
+              <a class="link-arrow" href="#route-crm" aria-describedby="svc-crm">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+
+          <details class="route-row" data-service="data">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-square"/></svg>
+              <h3 class="route-row-name" id="svc-data">Data &amp; analytics</h3>
+              <span class="route-row-when">When the numbers disagree</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>One version of the numbers. We model your data, build the pipelines that feed it, and the dashboards people actually open on Monday morning.</p>
+              <ul class="ruled-list">
+                <li>Data audit, model and governance rules</li>
+                <li>Pipelines from CRM, ERP and billing into one warehouse</li>
+                <li>Deduplication, matching rules, master records</li>
+                <li>Dashboards in the BI tool your team already uses</li>
+              </ul>
+              <a class="link-arrow" href="#route-data" aria-describedby="svc-data">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+
+          <details class="route-row" data-service="custom">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-x"/></svg>
+              <h3 class="route-row-name" id="svc-custom">Custom solutions</h3>
+              <span class="route-row-when">When off-the-shelf can't</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>Some processes no product handles. We design and build the software that does: portals, internal tools, APIs and agents, with the tests and documentation the next developer needs.</p>
+              <ul class="ruled-list">
+                <li>Web and mobile apps, customer portals, internal tools</li>
+                <li>APIs, Apex and Lightning Web Components</li>
+                <li>AI agents and automations, with guardrails</li>
+                <li>Test coverage above 85%, version control, CI</li>
+              </ul>
+              <a class="link-arrow" href="#route-custom" aria-describedby="svc-custom">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+
+          <details class="route-row" data-service="integrate">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-tri"/></svg>
+              <h3 class="route-row-name" id="svc-integrate">Integrations &amp; automation</h3>
+              <span class="route-row-when">When systems must agree</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>Your CRM has to agree with your ERP, your billing tool and your support desk. We build the integrations and the automations that replace copy-and-paste.</p>
+              <ul class="ruled-list">
+                <li>ERP, billing, marketing and support integrations</li>
+                <li>MuleSoft, REST APIs, events, Make or Workato</li>
+                <li>Workflow automation across tools and teams</li>
+                <li>5 to 9 weeks per integration</li>
+              </ul>
+              <a class="link-arrow" href="#route-integrate" aria-describedby="svc-integrate">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+
+          <details class="route-row" data-service="managed">
+            <summary class="route-row-summary">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-target"/></svg>
+              <h3 class="route-row-name" id="svc-managed">Managed services &amp; adoption</h3>
+              <span class="route-row-when">After launch</span>
+              <span class="route-row-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="route-row-body">
+              <p>The change only counts if people use it. A named consultant keeps your platforms current within an agreed SLA, trains people by role, and measures what sticks.</p>
+              <ul class="ruled-list">
+                <li>Monthly block of hours with a named consultant</li>
+                <li>Role-based training and adoption dashboards</li>
+                <li>Release readiness and a quarterly roadmap</li>
+                <li>Retainer from 20 hours a month</li>
+              </ul>
+              <a class="link-arrow" href="#route-managed" aria-describedby="svc-managed">See the route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 04 · The method (station 04, facing SSE, looking down)
+       ================================================================== -->
+  <section id="method" class="sheet sheet--method" data-station="4" data-sheet="04" data-sheet-name="The method" aria-labelledby="method-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">04</span>The method</p>
+        <h2 id="method-title">Five bearings, <em>six terrains.</em></h2>
+      </header>
+      <div class="sec-body">
+        <p class="lede" data-calm>The Westward Method is how every engagement runs: the same five bearings, each ending at a waypoint you sign before we move on. The terrain changes with the route. The method does not. Choose a route.</p>
+
+        <ol class="bearings" data-calm>
+          <li class="bearing">
+            <h3 class="bearing-title"><a class="bearing-link" href="#leg-transform-1" data-bearing="0"><span class="bearing-no">01</span> <span class="bearing-name">Survey</span><span class="bearing-sep" aria-hidden="true"> · </span> <span class="bearing-sub">Walk the ground</span></a></h3>
+            <p class="bearing-text">We read everything before we touch anything.</p>
+          </li>
+          <li class="bearing">
+            <h3 class="bearing-title"><a class="bearing-link" href="#leg-transform-2" data-bearing="1"><span class="bearing-no">02</span> <span class="bearing-name">Chart</span><span class="bearing-sep" aria-hidden="true"> · </span> <span class="bearing-sub">Draw the map</span></a></h3>
+            <p class="bearing-text">Every change gets a cost and a reason. You approve the price before we build.</p>
+          </li>
+          <li class="bearing">
+            <h3 class="bearing-title"><a class="bearing-link" href="#leg-transform-3" data-bearing="2"><span class="bearing-no">03</span> <span class="bearing-name">Forge</span><span class="bearing-sep" aria-hidden="true"> · </span> <span class="bearing-sub">Cut the route</span></a></h3>
+            <p class="bearing-text">Two-week sprints, a demo at the end of each, nothing in production unseen.</p>
+          </li>
+          <li class="bearing">
+            <h3 class="bearing-title"><a class="bearing-link" href="#leg-transform-4" data-bearing="3"><span class="bearing-no">04</span> <span class="bearing-name">Launch</span><span class="bearing-sep" aria-hidden="true"> · </span> <span class="bearing-sub">Cross over</span></a></h3>
+            <p class="bearing-text">A rehearsed cutover, training by role, and a consultant on call.</p>
+          </li>
+          <li class="bearing">
+            <h3 class="bearing-title"><a class="bearing-link" href="#leg-transform-5" data-bearing="4"><span class="bearing-no">05</span> <span class="bearing-name">Keep</span><span class="bearing-sep" aria-hidden="true"> · </span> <span class="bearing-sub">Keep the map current</span></a></h3>
+            <p class="bearing-text">Each review becomes the next survey. The route loops.</p>
+          </li>
+        </ol>
+
+        <dl class="defs" data-calm>
+          <div class="defs-row defs-row--waypoint"><dt>Waypoint:</dt><dd>a decision you sign. Nothing crosses to the next bearing without it.</dd></div>
+          <div class="defs-row defs-row--sheet"><dt>Sheet:</dt><dd>what you keep from each bearing, whether or not you go on with us.</dd></div>
+        </dl>
+
+        <div id="route-tabs" class="route-tabs" role="tablist" aria-label="Choose a route">
+          <button id="tab-transform" class="route-tab" type="button" role="tab" aria-selected="true" aria-controls="route-transform" tabindex="0"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-dot"/></svg><span>Digital transformation</span></button>
+          <button id="tab-crm" class="route-tab" type="button" role="tab" aria-selected="false" aria-controls="route-crm" tabindex="-1"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-ring"/></svg><span>CRM</span></button>
+          <button id="tab-data" class="route-tab" type="button" role="tab" aria-selected="false" aria-controls="route-data" tabindex="-1"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-square"/></svg><span>Data &amp; analytics</span></button>
+          <button id="tab-custom" class="route-tab" type="button" role="tab" aria-selected="false" aria-controls="route-custom" tabindex="-1"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-x"/></svg><span>Custom solutions</span></button>
+          <button id="tab-integrate" class="route-tab" type="button" role="tab" aria-selected="false" aria-controls="route-integrate" tabindex="-1"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-tri"/></svg><span>Integrations &amp; automation</span></button>
+          <button id="tab-managed" class="route-tab" type="button" role="tab" aria-selected="false" aria-controls="route-managed" tabindex="-1"><svg class="sym" aria-hidden="true" focusable="false"><use href="#s-target"/></svg><span>Managed services &amp; adoption</span></button>
+        </div>
+
+        <div class="route-panels">
+<!-- route panels -->
+          <section id="route-transform" class="route-panel" role="tabpanel" aria-labelledby="tab-transform" tabindex="0" data-route="transform">
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 01</span> · Digital transformation</p>
+              <h3 class="route-question">Where should change start, and in what order?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">12 to 20 weeks to phase one live</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-transform-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Map the work</h4>
+                <p class="leg-text">Interviews and shadowing across sales, service, finance and operations. Every system, spreadsheet and hand-off goes on the map, with the hours it costs.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Current-state map</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>The map is agreed as true</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-transform-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Draw the target</h4>
+                <p class="leg-text">A target operating model and architecture, the options costed, and the change cut into phases that each pay for the next.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Roadmap and business case</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 to 4 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Phase one and its budget approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-transform-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Run phase one</h4>
+                <p class="leg-text">One team delivers the first phase in two-week sprints, drawing on the CRM, data and software routes, with a demo at the end of each.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Sprint log and decision register</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>6 to 10 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Results checked against the business case</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-transform-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Change the habit</h4>
+                <p class="leg-text">Training by role, new process guides, a champion in every team, and the old tools retired on a dated plan.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Change plan and retirement schedule</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 to 4 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>The old process is switched off</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-transform-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Re-chart the next phase</h4>
+                <p class="leg-text">A quarterly roadmap review. Each phase is planned from what the last one taught, not from the original slide.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Quarterly transformation scorecard</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Ongoing</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Next phase chosen on evidence</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-transform" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-transform">
+                  <li>Cycle time per process</li>
+                  <li>Hand-offs removed</li>
+                  <li>Tools retired</li>
+                  <li>Return per phase</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="transform">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+
+          <section id="route-crm" class="route-panel" role="tabpanel" aria-labelledby="tab-crm" tabindex="0" data-route="crm" hidden>
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 02</span> · CRM</p>
+              <h3 class="route-question">Does your CRM match how you sell and serve?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">8 to 16 weeks to go-live</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-crm-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Read the org</h4>
+                <p class="leg-text">Every object, automation, integration and report opened in the last 90 days, then interviews with reps, agents and managers.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Org survey, ranked by impact</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 to 2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Findings agreed</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-crm-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Design the model</h4>
+                <p class="leg-text">Object model, sales and service process, permissions, an automation map, and a migration plan from HubSpot, Dynamics, Zoho or spreadsheets.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Solution design and fixed price</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 to 2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Design and price approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-crm-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Build in the sandbox</h4>
+                <p class="leg-text">Configuration before code, Flow before Apex. A demo and a change log every sprint, and the migration rehearsed twice.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Change log and test scripts</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>4 to 10 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>User acceptance signed</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-crm-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Cut over</h4>
+                <p class="leg-text">A dated cutover, the final migration, training by role, then 30 days of hypercare with a consultant on call.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Cutover runbook and recordings</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 weeks, then 30 days</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Hypercare exit</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-crm-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Keep the org current</h4>
+                <p class="leg-text">A readiness review before each of the three Salesforce releases a year, managed hours, and an adoption dashboard.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Quarterly org health score</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Ongoing</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Quarterly roadmap agreed</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-crm" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-crm">
+                  <li>Weekly active users</li>
+                  <li>Record completeness</li>
+                  <li>Forecast accuracy</li>
+                  <li>Automation errors</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="crm">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+
+          <section id="route-data" class="route-panel" role="tabpanel" aria-labelledby="tab-data" tabindex="0" data-route="data" hidden>
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 03</span> · Data &amp; analytics</p>
+              <h3 class="route-question">Can everyone trust the same number?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">8 to 14 weeks to one version of the numbers</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-data-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Trace the numbers</h4>
+                <p class="leg-text">Every source, every report, every definition of customer and revenue. The data is profiled for gaps, duplicates and drift.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Data inventory and quality profile</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Definitions agreed</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-data-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Model the truth</h4>
+                <p class="leg-text">One shared data model, a metric dictionary, owners and governance rules, and the pipeline design into a single warehouse.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Data model and metric dictionary</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 to 2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Model and price approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-data-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Build the pipelines</h4>
+                <p class="leg-text">Ingestion and transformation for each source, with tests. Matching and deduplication. Dashboards built only on agreed metrics.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Pipeline docs and data tests</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>4 to 8 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Numbers reconciled with finance</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-data-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Publish one version</h4>
+                <p class="leg-text">Dashboards rolled out by role, an owner named for every metric, and the old reports retired.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Report catalogue and owners</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 to 2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Old reports switched off</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-data-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Watch the quality</h4>
+                <p class="leg-text">Freshness and quality alerts, a monthly data health report, and new sources added as the business asks.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Monthly data health report</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Ongoing</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Quality thresholds held</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-data" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-data">
+                  <li>Duplicate rate</li>
+                  <li>Data freshness</li>
+                  <li>Dashboard use</li>
+                  <li>Time to an answer</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="data">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+
+          <section id="route-custom" class="route-panel" role="tabpanel" aria-labelledby="tab-custom" tabindex="0" data-route="custom" hidden>
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 04</span> · Custom solutions</p>
+              <h3 class="route-question">What should be built, because nothing off the shelf does it?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">10 to 20 weeks to the first release</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-custom-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Frame the problem</h4>
+                <p class="leg-text">We watch the work and test what you already own first. If an existing product does the job, we say so.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Problem brief and build-or-buy verdict</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Decision to build</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-custom-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Design the product</h4>
+                <p class="leg-text">User journeys, a clickable prototype tested with real users, the architecture, a security review and an estimated backlog.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Prototype, architecture and backlog</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 to 3 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Scope and price approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-custom-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Build in sprints</h4>
+                <p class="leg-text">Code review, test coverage above 85% and continuous integration from day one. A working demo every sprint.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Release notes and test reports</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>6 to 14 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Accepted by its users</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-custom-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Ship it</h4>
+                <p class="leg-text">A staged release with monitoring and alerts, a runbook, and a handover to your team or ours. The code lives in your repository.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Runbook and architecture docs</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 to 2 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Production sign-off</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-custom-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Maintain and grow</h4>
+                <p class="leg-text">Support within an SLA, security patches, and the next features chosen from real usage.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Quarterly product review</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Ongoing</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Next release planned</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-custom" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-custom">
+                  <li>Hours saved per task</li>
+                  <li>Errors avoided</li>
+                  <li>Uptime</li>
+                  <li>Active users</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="custom">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+
+          <section id="route-integrate" class="route-panel" role="tabpanel" aria-labelledby="tab-integrate" tabindex="0" data-route="integrate" hidden>
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 05</span> · Integrations &amp; automation</p>
+              <h3 class="route-question">Do your systems agree without anyone copying data?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">5 to 9 weeks per integration</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-integrate-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Trace the flows</h4>
+                <p class="leg-text">Every copy-and-paste between CRM, ERP, billing, marketing and support, with its volume and its error rate.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Systems and data-flow map</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Flows ranked by cost</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-integrate-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Write the contract</h4>
+                <p class="leg-text">A source of truth for every field, sync direction and timing, error handling, and the right middleware: MuleSoft, APIs, events, Make or Workato.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Integration spec and fixed price</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Spec approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-integrate-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Build and prove</h4>
+                <p class="leg-text">Built in sandboxes and tested at production volumes. Retries and alerts are part of the build, not an afterthought.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Test evidence and runbook</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>2 to 6 weeks</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Reconciliation passes</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-integrate-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Switch on</h4>
+                <p class="leg-text">A staged go-live with backfill, a monitoring dashboard, and the manual steps it replaces retired.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Go-live log</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>First month without errors</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-integrate-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Keep them agreeing</h4>
+                <p class="leg-text">Alerts, error triage, and upgrades when vendors change their APIs.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Monthly integration health</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Ongoing</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>SLA held</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-integrate" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-integrate">
+                  <li>Re-keying hours removed</li>
+                  <li>Sync errors</li>
+                  <li>Time to sync</li>
+                  <li>Manual steps retired</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="integrate">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+
+          <section id="route-managed" class="route-panel" role="tabpanel" aria-labelledby="tab-managed" tabindex="0" data-route="managed" hidden>
+            <header class="route-head">
+              <p class="mono-label route-label"><span class="route-no">Route 06</span> · Managed services &amp; adoption</p>
+              <h3 class="route-question">Will the change still hold a year from now?</h3>
+              <p class="route-scale"><span class="route-scale-zero" aria-hidden="true">0</span><span class="route-scale-bar" aria-hidden="true"></span><span class="route-scale-label">Monthly, reviewed every quarter</span></p>
+            </header>
+            <ol class="legs">
+              <li class="leg" id="leg-managed-1" data-leg="0">
+                <p class="leg-bearing mono-label"><span class="leg-no">01</span> Survey</p>
+                <h4 class="leg-title">Take the baseline</h4>
+                <p class="leg-text">Usage, open tickets and team skills measured, and the backlog triaged so the first month starts on what matters.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Adoption baseline and triaged backlog</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>SLA and priorities agreed</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-managed-2" data-leg="1">
+                <p class="leg-bearing mono-label"><span class="leg-no">02</span> Chart</p>
+                <h4 class="leg-title">Plan the quarter</h4>
+                <p class="leg-text">A quarterly roadmap, a training plan by role and a release calendar, agreed with each team lead.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Quarterly plan</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>1 week</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Plan approved</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-managed-3" data-leg="2">
+                <p class="leg-bearing mono-label"><span class="leg-no">03</span> Forge</p>
+                <h4 class="leg-title">Work the backlog</h4>
+                <p class="leg-text">A monthly block of hours with a named consultant. Requests handled within the SLA, improvements shipped every two weeks.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Monthly service report</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Monthly</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>SLA met</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-managed-4" data-leg="3">
+                <p class="leg-bearing mono-label"><span class="leg-no">04</span> Launch</p>
+                <h4 class="leg-title">Train and coach</h4>
+                <p class="leg-text">Role-based sessions for each release, coaching for your admins and power users, and recorded walkthroughs.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Training library</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Each release</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Adoption targets reached</dd></div>
+                </dl>
+              </li>
+              <li class="leg" id="leg-managed-5" data-leg="4">
+                <p class="leg-bearing mono-label"><span class="leg-no">05</span> Keep</p>
+                <h4 class="leg-title">Review and renew</h4>
+                <p class="leg-text">A quarterly business review with the health score, and the next quarter's roadmap. The route loops back to Survey.</p>
+                <dl class="leg-meta">
+                  <div class="leg-meta-row"><dt>Sheet</dt><dd>Quarterly health score</dd></div>
+                  <div class="leg-meta-row"><dt>Time</dt><dd>Quarterly</dd></div>
+                  <div class="leg-meta-row leg-waypoint"><dt>Waypoint</dt><dd>Next quarter planned</dd></div>
+                </dl>
+              </li>
+            </ol>
+            <div class="route-foot">
+              <div class="measures">
+                <p id="measures-managed" class="mono-label measures-label">We measure</p>
+                <ul class="measures-list" aria-labelledby="measures-managed">
+                  <li>SLA attainment</li>
+                  <li>Weekly adoption</li>
+                  <li>Backlog age</li>
+                  <li>Health score</li>
+                </ul>
+              </div>
+              <a class="btn btn-ruled" href="#contact" data-start-route="managed">Start this route<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+            </div>
+          </section>
+<!-- /route panels -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 05 · Field notes (station 05, facing S)
+       ================================================================== -->
+  <section id="field-notes" class="sheet sheet--notes" data-station="5" data-sheet="05" data-sheet-name="Field notes" aria-labelledby="notes-title">
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">05</span>Field notes</p>
+        <h2 id="notes-title">What the work looks like <em>in numbers.</em></h2>
+      </header>
+      <div class="sec-body">
+        <div class="numbers" data-calm>
+          <div class="number">
+            <p class="number-value">62<span class="number-unit">%</span></p>
+            <p class="number-text">fewer duplicate accounts after matching rules and a one-time merge across 48,000 records.</p>
+          </div>
+          <div class="number">
+            <p class="number-value">20<span class="number-unit"> min</span></p>
+            <p class="number-text">weekly forecast preparation, down from four hours, once stages and reports were rebuilt.</p>
+          </div>
+          <div class="number">
+            <p class="number-value">93<span class="number-unit">%</span></p>
+            <p class="number-text">of reps logging in weekly three months after launch, up from 58%.</p>
+          </div>
+        </div>
+
+        <div class="cases">
+          <article class="case card">
+            <p class="mono-label case-sheet">Sheet 05·1 · CRM rescue · Salesforce</p>
+            <h3 class="case-title">Industrial distributor, 84 users</h3>
+            <dl class="case-dl">
+              <div><dt>Terrain</dt><dd>19 Workflow Rules and 6 Process Builders overlapping 11 Flows on Opportunity.</dd></div>
+              <div><dt>Route</dt><dd>Consolidated to 3 record-triggered Flows. Rebuilt stages and forecast.</dd></div>
+              <div><dt>Finding</dt><dd><strong>Forecast prep 4h → 20min.</strong> Zero automation errors in 90 days.</dd></div>
+            </dl>
+          </article>
+          <article class="case card">
+            <p class="mono-label case-sheet">Sheet 05·2 · Integration · CRM + billing</p>
+            <h3 class="case-title">SaaS support team, 40 agents</h3>
+            <dl class="case-dl">
+              <div><dt>Terrain</dt><dd>Cases and billing disagreed. Agents checked two systems per ticket.</dd></div>
+              <div><dt>Route</dt><dd>MuleSoft sync with the billing platform, entitlements from real plans.</dd></div>
+              <div><dt>Finding</dt><dd><strong>First-response time down 38%.</strong> One screen per ticket.</dd></div>
+            </dl>
+          </article>
+          <article class="case card">
+            <p class="mono-label case-sheet">Sheet 05·3 · Transformation · CRM + Data</p>
+            <h3 class="case-title">Professional services firm, 120 users</h3>
+            <dl class="case-dl">
+              <div><dt>Terrain</dt><dd>A shared spreadsheet, a legacy CRM and a finance system that reported a different revenue.</dd></div>
+              <div><dt>Route</dt><dd>Process mapping, phased CRM migration, one data model for sales and finance.</dd></div>
+              <div><dt>Finding</dt><dd><strong>93% weekly active reps</strong> at month three.</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <p class="note mono-label">Illustrative examples for the preview. Replace with your own anonymised projects before publishing.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 06 · Charted (station 06, facing SSW, pine)
+       ================================================================== -->
+  <section id="clients" class="sheet sheet--pine sheet--clients" data-station="6" data-sheet="06" data-sheet-name="Charted" data-pine aria-labelledby="clients-title">
+    <div class="sheet-inner">
+      <header class="sec-head" data-copy>
+        <p class="kicker"><span class="kicker-no">06</span>Charted</p>
+        <h2 id="clients-title">Teams whose systems <em>we have charted.</em></h2>
+      </header>
+      <div class="sec-body">
+        <p class="lede">A world championship, an entertainment company, an airline, a development bank and two Colombian services for workers and their families. Different terrain, the same method.</p>
+
+        <!-- Each caption's middot is bound to the word before it (&nbsp;), so a caption that wraps in a two-column grid
+             (600-700 px) breaks after the dot, never before it. -->
+        <ul class="logo-grid">
+          <li class="logo-cell">
+            <img class="logo logo--fifa" src="clients/fifa-world-cup-26-white.svg" alt="FIFA World Cup 26" width="343" height="524" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Sport&nbsp;· Canada, Mexico, USA</p>
+          </li>
+          <li class="logo-cell">
+            <img class="logo logo--disney" src="clients/disney-white.svg" alt="Disney" width="692" height="286" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Entertainment&nbsp;· Worldwide</p>
+          </li>
+          <li class="logo-cell">
+            <img class="logo logo--aeromexico" src="clients/aeromexico-white.svg" alt="Aeroméxico" width="640" height="105" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Airline&nbsp;· Mexico</p>
+          </li>
+          <li class="logo-cell">
+            <img class="logo logo--idb" src="clients/idb-white.svg" alt="IDB Group" width="216" height="44" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Development bank&nbsp;· The Americas</p>
+          </li>
+          <li class="logo-cell">
+            <img class="logo logo--colsubsidio" src="clients/colsubsidio-white.svg" alt="Colsubsidio" width="181" height="36" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Family compensation fund&nbsp;· Colombia</p>
+          </li>
+          <li class="logo-cell">
+            <img class="logo logo--spe" src="clients/servicio-publico-de-empleo-white.svg" alt="Servicio Público de Empleo" width="1015" height="715" loading="lazy" decoding="async">
+            <p class="mono-label logo-caption">Public employment service&nbsp;· Colombia</p>
+          </li>
+        </ul>
+
+        <div class="clients-foot">
+          <p class="note mono-label">Client logos are trademarks of their owners.</p>
+          <a class="btn btn-ruled" href="#field-notes">Read the field notes</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 07 · The free survey (station 07, facing SW, looking down)
+       ================================================================== -->
+  <section id="survey" class="sheet sheet--survey" data-station="7" data-sheet="07" data-sheet-name="The free survey" aria-labelledby="survey-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">07</span>The free survey</p>
+        <h2 id="survey-title">Thirty minutes. Three fixes <em>before anything new.</em></h2>
+      </header>
+      <div class="sec-body">
+        <div class="survey-intro" data-calm>
+          <p class="lede">You share screen, we walk your systems together across five dimensions, and you leave with a one-page sheet whether or not you hire us.</p>
+          <a class="btn btn-solid" href="#contact">Book the survey<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a>
+        </div>
+
+        <article id="survey-card" class="survey-card card" aria-labelledby="survey-card-title" data-mode="example">
+          <header class="survey-card-head">
+            <p id="survey-card-title" class="mono-label">Systems survey · Sheet 01</p>
+            <p class="mono-label survey-card-tag">Example output</p>
+          </header>
+          <p class="survey-client">Mid-market distributor, CRM + ERP + BI, 84 users</p>
+          <ol class="survey-rows">
+            <li class="survey-row" data-dim="0" tabindex="0" aria-labelledby="dim-name-0 dim-value-0">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-dot"/></svg>
+              <span class="survey-name" id="dim-name-0">Data quality</span>
+              <span class="survey-bar" style="--v: 41" aria-hidden="true"><span class="survey-bar-fill"></span></span>
+              <data class="survey-value" id="dim-value-0" value="41">41</data>
+              <input id="survey-range-0" class="survey-range range" type="range" min="0" max="100" step="1" value="41" aria-labelledby="dim-name-0">
+              <output class="survey-output" for="survey-range-0" aria-live="off">41</output>
+            </li>
+            <li class="survey-row" data-dim="1" tabindex="0" aria-labelledby="dim-name-1 dim-value-1">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-ring"/></svg>
+              <span class="survey-name" id="dim-name-1">Integration health</span>
+              <span class="survey-bar" style="--v: 33" aria-hidden="true"><span class="survey-bar-fill"></span></span>
+              <data class="survey-value" id="dim-value-1" value="33">33</data>
+              <input id="survey-range-1" class="survey-range range" type="range" min="0" max="100" step="1" value="33" aria-labelledby="dim-name-1">
+              <output class="survey-output" for="survey-range-1" aria-live="off">33</output>
+            </li>
+            <li class="survey-row" data-dim="2" tabindex="0" aria-labelledby="dim-name-2 dim-value-2">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-square"/></svg>
+              <span class="survey-name" id="dim-name-2">Security &amp; access</span>
+              <span class="survey-bar" style="--v: 68" aria-hidden="true"><span class="survey-bar-fill"></span></span>
+              <data class="survey-value" id="dim-value-2" value="68">68</data>
+              <input id="survey-range-2" class="survey-range range" type="range" min="0" max="100" step="1" value="68" aria-labelledby="dim-name-2">
+              <output class="survey-output" for="survey-range-2" aria-live="off">68</output>
+            </li>
+            <li class="survey-row" data-dim="3" tabindex="0" aria-labelledby="dim-name-3 dim-value-3">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-tri"/></svg>
+              <span class="survey-name" id="dim-name-3">Adoption</span>
+              <span class="survey-bar" style="--v: 52" aria-hidden="true"><span class="survey-bar-fill"></span></span>
+              <data class="survey-value" id="dim-value-3" value="52">52</data>
+              <input id="survey-range-3" class="survey-range range" type="range" min="0" max="100" step="1" value="52" aria-labelledby="dim-name-3">
+              <output class="survey-output" for="survey-range-3" aria-live="off">52</output>
+            </li>
+            <li class="survey-row" data-dim="4" tabindex="0" aria-labelledby="dim-name-4 dim-value-4">
+              <svg class="sym" aria-hidden="true" focusable="false"><use href="#s-x"/></svg>
+              <span class="survey-name" id="dim-name-4">Reporting trust</span>
+              <span class="survey-bar" style="--v: 27" aria-hidden="true"><span class="survey-bar-fill"></span></span>
+              <data class="survey-value" id="dim-value-4" value="27">27</data>
+              <input id="survey-range-4" class="survey-range range" type="range" min="0" max="100" step="1" value="27" aria-labelledby="dim-name-4">
+              <output class="survey-output" for="survey-range-4" aria-live="off">27</output>
+            </li>
+          </ol>
+          <div class="survey-findings">
+            <p><strong>Top finding:</strong> customers live in three systems with no shared ID, so sales and finance report different revenue.</p>
+            <p><strong>Recommendation:</strong> agree one customer key and sync CRM and ERP before building new dashboards.</p>
+          </div>
+        </article>
+
+        <div class="survey-actions">
+          <button id="survey-try" class="btn btn-ruled" type="button" aria-pressed="false">Try your own reading</button>
+          <button id="survey-reset" class="btn btn-ruled" type="button">Back to the example</button>
+          <button id="survey-carry" class="btn btn-solid" type="button">Carry this reading into the form<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+          <p class="survey-sketch mono-label">Your reading is a sketch, not a measurement.</p>
+        </div>
+      </div>
+
+      <!-- Fallback figure: the five survey hills as countable rings (redrawn by ui/survey.js). -->
+      <figure id="survey-figure" class="survey-figure" aria-hidden="true">
+<!-- survey figure -->
+        <svg class="survey-map" viewBox="0 0 560 464" focusable="false">
+          <g class="survey-map-hills">
+            <g class="survey-hill" data-dim="0">
+              <circle class="contour" cx="130" cy="132" r="65.2"/>
+              <circle class="contour" cx="130" cy="132" r="46.5"/>
+              <circle class="contour" cx="130" cy="132" r="30.7"/>
+              <circle class="contour" cx="130" cy="132" r="8.6"/>
+              <use class="survey-peak" href="#s-dot" x="124" y="126" width="12" height="12"/>
+              <text class="survey-map-label" x="130" y="222" text-anchor="middle"><tspan class="survey-map-name">DATA QUALITY</tspan><tspan class="survey-map-value" dx="8">41</tspan></text>
+            </g>
+            <g class="survey-hill" data-dim="1">
+              <circle class="contour" cx="292" cy="94" r="60"/>
+              <circle class="contour" cx="292" cy="94" r="38.8"/>
+              <circle class="contour" cx="292" cy="94" r="16.9"/>
+              <use class="survey-peak" href="#s-ring" x="286" y="88" width="12" height="12"/>
+              <text class="survey-map-label" x="292" y="22" text-anchor="middle"><tspan class="survey-map-name">INTEGRATION HEALTH</tspan><tspan class="survey-map-value" dx="8">33</tspan></text>
+            </g>
+            <g class="survey-hill" data-dim="2">
+              <circle class="contour" cx="436" cy="214" r="76"/>
+              <circle class="contour" cx="436" cy="214" r="60.7"/>
+              <circle class="contour" cx="436" cy="214" r="49.6"/>
+              <circle class="contour" cx="436" cy="214" r="40"/>
+              <circle class="contour contour--index" cx="436" cy="214" r="30.4"/>
+              <circle class="contour" cx="436" cy="214" r="19.4"/>
+              <use class="survey-peak" href="#s-square" x="430" y="208" width="12" height="12"/>
+              <text class="survey-map-label" x="436" y="124" text-anchor="middle"><tspan class="survey-map-name">SECURITY &amp; ACCESS</tspan><tspan class="survey-map-value" dx="8">68</tspan></text>
+            </g>
+            <g class="survey-hill" data-dim="3">
+              <circle class="contour" cx="186" cy="312" r="70.5"/>
+              <circle class="contour" cx="186" cy="312" r="53.6"/>
+              <circle class="contour" cx="186" cy="312" r="40.7"/>
+              <circle class="contour" cx="186" cy="312" r="28.1"/>
+              <circle class="contour contour--index" cx="186" cy="312" r="10.9"/>
+              <use class="survey-peak" href="#s-tri" x="180" y="306" width="12" height="12"/>
+              <text class="survey-map-label" x="186" y="404" text-anchor="middle"><tspan class="survey-map-name">ADOPTION</tspan><tspan class="survey-map-value" dx="8">52</tspan></text>
+            </g>
+            <g class="survey-hill" data-dim="4">
+              <circle class="contour" cx="380" cy="364" r="54.7"/>
+              <circle class="contour" cx="380" cy="364" r="30.1"/>
+              <use class="survey-peak" href="#s-x" x="374" y="358" width="12" height="12"/>
+              <text class="survey-map-label" x="380" y="438" text-anchor="middle"><tspan class="survey-map-name">REPORTING TRUST</tspan><tspan class="survey-map-value" dx="8">27</tspan></text>
+            </g>
+          </g>
+          <text class="survey-map-key" x="0" y="458">CONTOUR INTERVAL 10 · INDEX 50</text>
+        </svg>
+<!-- /survey figure -->
+      </figure>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 08 · The map-maker (station 08, facing WSW, the rose)
+       ================================================================== -->
+  <section id="about" class="sheet sheet--about" data-station="8" data-sheet="08" data-sheet-name="The map-maker" aria-labelledby="about-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <header class="sec-head" data-calm data-copy>
+        <p class="kicker"><span class="kicker-no">08</span>The map-maker</p>
+        <h2 id="about-title">Founder-led, and <em>small on purpose.</em></h2>
+      </header>
+      <div class="sec-body">
+        <p class="lede lede--strong" data-calm>The consultant who surveys your systems is the one who builds the route, and the one you can call after launch. No hand-off to a bench, no junior team behind a senior sales call.</p>
+
+        <div class="rose-note" data-calm>
+          <p class="mono-label">The rose · Andúril, "Flame of the West"</p>
+          <h3 class="rose-note-title">A compass that points <em>west.</em></h3>
+          <p>Eight points: four cardinal, four between. One is longer than the others and lit in gilt. The instrument of anyone who has to find their way through unfamiliar ground.</p>
+          <button id="rose-turn" class="btn btn-ruled" type="button">Turn the rose</button>
+        </div>
+
+        <ul class="principles" data-calm>
+          <li class="principle">
+            <h3>We say no to work you don't need.</h3>
+            <p>If something you already own does the job, we configure it. Custom software is for what nothing off the shelf can do.</p>
+          </li>
+          <li class="principle">
+            <h3>We leave your team stronger.</h3>
+            <p>Every build ships with documentation and a walkthrough. The goal is systems your team can run without us.</p>
+          </li>
+          <li class="principle">
+            <h3>We measure adoption, not delivery.</h3>
+            <p>A feature nobody uses is a failed feature. We track logins, data entry and report views after launch.</p>
+          </li>
+          <li class="principle">
+            <h3>Certified, and still hands-on.</h3>
+            <p>Certified CRM consultants, data engineers and developers who still build every week.</p>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Fallback figure: the rose in its bezel, plan view, north up. -->
+      <figure class="about-figure" aria-hidden="true">
+<!-- about figure -->
+        <svg class="rose-figure" viewBox="-80 -80 160 160" focusable="false">
+          <g class="bezel">
+            <circle class="bezel-line" r="55.8"/>
+            <circle class="bezel-line" r="66.8"/>
+            <path class="bezel-tick bezel-tick--5" d="M5.8 -66.5L5.7 -65M11.6 -65.7L11.3 -64.3M22.8 -62.7L22.3 -61.3M28.2 -60.5L27.6 -59.1M38.3 -54.7L37.4 -53.4M42.9 -51.1L41.9 -50M51.1 -42.9L50 -41.9M54.7 -38.3L53.4 -37.4M60.5 -28.2L59.1 -27.6M62.7 -22.8L61.3 -22.3M65.7 -11.6L64.3 -11.3M66.5 -5.8L65 -5.7M66.5 5.8L65 5.7M65.7 11.6L64.3 11.3M62.7 22.8L61.3 22.3M60.5 28.2L59.1 27.6M54.7 38.3L53.4 37.4M51.1 42.9L50 41.9M42.9 51.1L41.9 50M38.3 54.7L37.4 53.4M28.2 60.5L27.6 59.1M22.8 62.7L22.3 61.3M11.6 65.7L11.3 64.3M5.8 66.5L5.7 65M-5.8 66.5L-5.7 65M-11.6 65.7L-11.3 64.3M-22.8 62.7L-22.3 61.3M-28.2 60.5L-27.6 59.1M-38.3 54.7L-37.4 53.4M-42.9 51.1L-41.9 50M-51.1 42.9L-50 41.9M-54.7 38.3L-53.4 37.4M-60.5 28.2L-59.1 27.6M-62.7 22.8L-61.3 22.3M-65.7 11.6L-64.3 11.3M-66.5 5.8L-65 5.7M-66.5 -5.8L-65 -5.7M-65.7 -11.6L-64.3 -11.3M-62.7 -22.8L-61.3 -22.3M-60.5 -28.2L-59.1 -27.6M-54.7 -38.3L-53.4 -37.4M-51.1 -42.9L-50 -41.9M-42.9 -51.1L-41.9 -50M-38.3 -54.7L-37.4 -53.4M-28.2 -60.5L-27.6 -59.1M-22.8 -62.7L-22.3 -61.3M-11.6 -65.7L-11.3 -64.3M-5.8 -66.5L-5.7 -65"/>
+            <path class="bezel-tick bezel-tick--15" d="M17.3 -64.5L16.6 -62.1M33.4 -57.8L32.1 -55.6M57.8 -33.4L55.6 -32.1M64.5 -17.3L62.1 -16.6M64.5 17.3L62.1 16.6M57.8 33.4L55.6 32.1M33.4 57.8L32.1 55.6M17.3 64.5L16.6 62.1M-17.3 64.5L-16.6 62.1M-33.4 57.8L-32.1 55.6M-57.8 33.4L-55.6 32.1M-64.5 17.3L-62.1 16.6M-64.5 -17.3L-62.1 -16.6M-57.8 -33.4L-55.6 -32.1M-33.4 -57.8L-32.1 -55.6M-17.3 -64.5L-16.6 -62.1"/>
+            <path class="bezel-tick bezel-tick--45" d="M47.2 -47.2L44.7 -44.7M47.2 47.2L44.7 44.7M-47.2 47.2L-44.7 44.7M-47.2 -47.2L-44.7 -44.7"/>
+            <path class="bezel-tick bezel-tick--90" d="M0 -66.8L0 -62.3M66.8 0L62.3 0M0 66.8L0 62.3M-66.8 0L-62.3 0"/>
+            <circle class="bezel-waypoint" cx="59" cy="0" r="1.9"/>
+            <circle class="bezel-waypoint" cx="41.7" cy="41.7" r="1.9"/>
+            <circle class="bezel-waypoint" cx="0" cy="59" r="1.9"/>
+            <circle class="bezel-waypoint" cx="-41.7" cy="41.7" r="1.9"/>
+            <circle class="bezel-waypoint" cx="-59" cy="0" r="1.9"/>
+          </g>
+          <g class="bezel-dirs">
+            <text x="0" y="-72.5">N</text><text x="74.5" y="0">E</text><text x="0" y="74.5">S</text><text class="bezel-west" x="-74.5" y="0">W</text>
+          </g>
+          <g class="about-rose"><use href="#rose" x="-50" y="-50" width="100" height="100"/></g>
+        </svg>
+<!-- /about figure -->
+      </figure>
+    </div>
+    <div id="rose-handle" class="rose-handle" aria-hidden="true"></div>
+  </section>
+
+  <!-- ==================================================================
+       Sheet 09 · Coordinates (station 09, facing W, pine panel)
+       ================================================================== -->
+  <section id="contact" class="sheet sheet--contact" data-station="9" data-sheet="09" data-sheet-name="Coordinates" aria-labelledby="contact-title">
+    <div class="plate" aria-hidden="true"></div>
+    <div class="sheet-inner">
+      <div class="contact-panel" data-pine data-copy>
+        <div class="contact-info">
+          <header class="sec-head">
+            <p class="kicker"><span class="kicker-no">09</span>Coordinates</p>
+            <h2 id="contact-title">Let's <em>chart it.</em></h2>
+          </header>
+          <p class="contact-email"><a href="mailto:hello@your-domain.com">hello@your-domain.com</a></p>
+          <dl class="contact-lines">
+            <div><dt>Response time</dt><dd>Within one business day</dd></div>
+            <div><dt>Working with</dt><dd>Companies from 20 to 2,000 people</dd></div>
+            <div><dt>Next availability</dt><dd>Q4 2026</dd></div>
+          </dl>
+        </div>
+
+        <form id="survey-form" class="survey-form" name="survey" method="POST" action="/?sent=1#form-status" data-netlify="true" netlify-honeypot="website" aria-describedby="form-hint">
+          <input type="hidden" name="form-name" value="survey">
+          <div class="hp-field" aria-hidden="true">
+            <label for="f-website">Leave this field empty</label>
+            <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="f-name">Your name</label>
+              <input id="f-name" name="name" type="text" autocomplete="name" required aria-describedby="f-name-error">
+              <p id="f-name-error" class="field-error"></p>
+            </div>
+            <div class="field">
+              <label for="f-company">Company</label>
+              <input id="f-company" name="company" type="text" autocomplete="organization" required aria-describedby="f-company-error">
+              <p id="f-company-error" class="field-error"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-email">Work email</label>
+            <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="f-email-error">
+            <p id="f-email-error" class="field-error"></p>
+          </div>
+          <div class="field">
+            <label for="f-focus">Where should we start?</label>
+            <div class="select-wrap">
+              <select id="f-focus" name="focus" required aria-describedby="f-focus-error">
+                <option value="" selected>Choose one</option>
+                <option value="transform">Digital transformation</option>
+                <option value="crm">CRM</option>
+                <option value="data">Data &amp; analytics</option>
+                <option value="custom">Custom solutions</option>
+                <option value="integrate">Integrations &amp; automation</option>
+                <option value="managed">Managed services &amp; adoption</option>
+                <option value="unsure">Not sure yet</option>
+              </select>
+            </div>
+            <p id="f-focus-error" class="field-error"></p>
+          </div>
+          <div class="field">
+            <label for="f-message">What is not working today?</label>
+            <textarea id="f-message" name="message" rows="5" data-lenis-prevent required aria-describedby="f-message-error" placeholder="Sales, finance and operations each report a different number, and three systems hold three versions of the customer."></textarea>
+            <p id="f-message-error" class="field-error"></p>
+          </div>
+          <div class="form-foot">
+            <button class="btn btn-solid" type="submit">Book the survey<svg class="i-arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></button>
+            <p id="form-hint" class="form-hint">No newsletter, no sequence. One reply from a consultant.</p>
+          </div>
+          <p id="form-status" class="form-status" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ====================================================================
+     Footer · station F: plan view, the mark
+     ==================================================================== -->
+<footer id="colophon" class="site-footer" data-station="10" data-sheet="09" data-sheet-name="Colophon" data-pine>
+  <div class="footer-band footer-band--links">
+    <div class="sheet-inner footer-links-inner">
+      <p class="footer-sign mono-label">Index</p>
+      <nav class="footer-nav" aria-label="Footer">
+        <ul class="footer-list">
+          <li><a href="#survey">Survey</a></li>
+          <li><a href="#services">Services</a></li>
+          <li><a href="#method">The method</a></li>
+          <li><a href="#field-notes">Field notes</a></li>
+        </ul>
+        <ul class="footer-list">
+          <li><a href="#clients">Clients</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+        <ul class="footer-list">
+          <li><a href="https://www.linkedin.com/" rel="noopener external">LinkedIn</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+  <div class="footer-band footer-band--mark" data-calm>
+    <div class="sheet-inner footer-mark-inner">
+      <div id="rose-window" class="rose-window">
+        <svg class="rose-window-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <g fill="#F4EFE4"><path d="M66.97 66.97 L51.27 55.80 L50 50 L55.80 51.27 Z"/><path d="M33.03 66.97 L44.20 51.27 L50 50 L48.73 55.80 Z"/><path d="M33.03 33.03 L48.73 44.20 L50 50 L44.20 48.73 Z"/><path d="M66.97 33.03 L55.80 48.73 L50 50 L51.27 44.20 Z"/><path d="M50.00 12.00 L55.60 43.00 L50 50 L44.40 43.00 Z"/><path d="M88.00 50.00 L57.00 55.60 L50 50 L57.00 44.40 Z"/><path d="M50.00 88.00 L44.40 57.00 L50 50 L55.60 57.00 Z"/></g>
+          <path d="M1.00 50.00 L43.00 43.80 L50 50 L43.00 56.20 Z" fill="#C9A14B"/>
+        </svg>
+      </div>
+      <a class="wordmark" href="#top" aria-label="Anduril, back to the top">Anduril</a>
+    </div>
+  </div>
+
+  <div class="footer-band footer-band--legal">
+    <div class="sheet-inner footer-legal-inner">
+      <div class="legal">
+        <p>© 2026 Anduril. All rights reserved. Transformation, mapped. The name is drawn from J.R.R. Tolkien's Middle-earth; this site is not affiliated with or endorsed by the Tolkien Estate or Middle-earth Enterprises.</p>
+        <p>Salesforce and MuleSoft are trademarks of Salesforce, Inc. Other product names are trademarks of their owners. Anduril is an independent consultancy and is not affiliated with or endorsed by Salesforce, Inc. or any other vendor named here.</p>
+      </div>
+      <div class="footer-end">
+        <p class="mono-label footer-sheet">Sheet 09 of 09 · Transformation, mapped.</p>
+        <button id="plain-map" class="plain-switch" type="button" aria-pressed="false"><span class="plain-switch-track" aria-hidden="true"></span>Plain map: turn off the 3D sky</button>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
